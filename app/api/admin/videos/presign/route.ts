@@ -11,6 +11,8 @@ import {
   presignCodeForDriver,
   presignExpiresForSize,
 } from '@/lib/videos/server/validate';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
+import { ErrorCode } from '@/lib/api/server/app-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +29,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   try {
@@ -43,7 +45,7 @@ export async function POST(request: Request) {
 
     const check = validateVideoUpload({ mimeType: contentType, size, maxSizeBytes });
     if (!check.ok) {
-      return NextResponse.json({ error: check.error }, { status: 400 });
+      return apiError(check.error, 400);
     }
     // validate 通过后 contentType 必为受支持的非空值，收窄类型
     const mime = contentType as string;
@@ -78,10 +80,9 @@ export async function POST(request: Request) {
       maxSizeMb,
     });
   } catch (error) {
-    console.error('视频预签名失败：', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : '预签名失败' },
-      { status: 500 },
-    );
+    return apiErrorFrom(error, '预签名失败', '视频预签名失败：', {
+      message: error instanceof Error ? error.message : undefined,
+      code: ErrorCode.BAD_REQUEST,
+    });
   }
 }
