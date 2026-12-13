@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-import { headers } from 'next/headers';
 import { eq } from 'drizzle-orm';
-import { auth } from '@/lib/auth/server';
-import { isAdminUser } from '@/lib/shared';
+import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
 import { db } from '@/db';
 import { videos } from '@/db/schema';
 import { getStorageDriver, getStorageDriverForPlatform } from '@/lib/storage/server';
@@ -22,14 +20,6 @@ import { listOrphanVideoPosters } from '@/lib/videos/server/orphans';
  * 3) isMediaReferenced(id) → true，跳过（被文章引用）
  * 4) 全部通过 → 删存储文件 + 删 media 记录
  */
-async function requireAdmin() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
-  }
-  return null;
-}
-
 export async function GET() {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -38,8 +28,7 @@ export async function GET() {
     const items = await listOrphanVideoPosters();
     return NextResponse.json({ items });
   } catch (error) {
-    console.error('扫描孤儿封面失败：', error);
-    return NextResponse.json({ error: '扫描失败' }, { status: 500 });
+    return apiErrorFrom(error, '扫描失败', '扫描孤儿封面失败：');
   }
 }
 
@@ -59,7 +48,7 @@ export async function DELETE(request: Request) {
       ? body.ids.filter((v): v is string => typeof v === 'string' && v.length > 0)
       : [];
     if (ids.length === 0) {
-      return NextResponse.json({ error: 'ids 不能为空' }, { status: 400 });
+      return apiError('ids 不能为空', 400);
     }
 
     const fallbackDriver = await getStorageDriver(StorageChannel.UPLOAD);
@@ -119,7 +108,6 @@ export async function DELETE(request: Request) {
     const okCount = results.filter((r) => r.ok).length;
     return NextResponse.json({ results, okCount, failCount: results.length - okCount });
   } catch (error) {
-    console.error('删除孤儿封面失败：', error);
-    return NextResponse.json({ error: '删除失败' }, { status: 500 });
+    return apiErrorFrom(error, '删除失败', '删除孤儿封面失败：');
   }
 }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 import { listMedia, countMedia, createMedia, probeImageDimensions } from '@/lib/media/server';
 import {
   getStorageDriver,
@@ -12,7 +13,6 @@ import {
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import { MediaType } from '@/lib/types/media';
 import { StorageDriverType } from '@/lib/types/storage';
-import { AppError } from '@/lib/api/server';
 
 /**
  * 媒体类型 → 存储通道（media.type 决定图片进哪个档案）
@@ -37,7 +37,7 @@ function channelForMediaType(type: MediaType): StorageChannel {
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   const { searchParams } = new URL(request.url);
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   try {
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
     const typeParam = formData.get('type') as string | null;
 
     if (!file || !(file instanceof File)) {
-      return NextResponse.json({ error: '未找到上传文件' }, { status: 400 });
+      return apiError('未找到上传文件', 400);
     }
 
     // 验证 type 参数，默认 ARTICLE（ARTICLE / GALLERY / VIDEO_POSTER）
@@ -101,18 +101,18 @@ export async function POST(request: Request) {
     // 校验格式/大小 + 真实内容（防止伪造 Content-Type 上传恶意文件，P1 安全加固）
     const basicCheck = validateImage(file.type, file.size);
     if (!basicCheck.valid) {
-      return NextResponse.json({ error: basicCheck.error }, { status: 400 });
+      return apiError(basicCheck.error ?? '图片格式不支持', 400);
     }
     const buffer = Buffer.from(await file.arrayBuffer());
     const contentCheck = await validateImageContent(buffer, file.type);
     if (!contentCheck.valid) {
-      return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+      return apiError(contentCheck.error ?? '图片内容校验失败', 400);
     }
 
     // 病毒扫描（可选，默认关闭）：启用后发现病毒或服务异常均拒绝上传（fail-closed）
     const scan = await guardUploadBuffer(buffer);
     if (!scan.ok) {
-      return NextResponse.json({ error: scan.reason }, { status: 400 });
+      return apiError(scan.reason, 400);
     }
 
     // 按媒体类型路由到对应通道（文章图 → upload，相册 → gallery，绑定见后台存储设置）
@@ -140,7 +140,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json(mediaRecord, { status: 201 });
   } catch (error) {
-    console.error('上传媒体失败：', error);
-    return AppError.internal('上传失败', error).toResponse();
+    return apiErrorFrom(error, '上传失败', '上传媒体失败：');
   }
 }

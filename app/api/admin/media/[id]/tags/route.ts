@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 import { getMediaTags, setMediaTags } from '@/lib/media/server';
 
 /**
@@ -13,7 +14,7 @@ import { getMediaTags, setMediaTags } from '@/lib/media/server';
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   const { id } = await params;
@@ -22,15 +23,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const tags = await getMediaTags(id);
     return NextResponse.json({ tags });
   } catch (error) {
-    console.error('获取媒体标签失败：', error);
-    return NextResponse.json({ error: '获取失败' }, { status: 500 });
+    return apiErrorFrom(error, '获取失败', '获取媒体标签失败：');
   }
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   const { id } = await params;
@@ -40,13 +40,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { tags } = body;
 
     if (!Array.isArray(tags)) {
-      return NextResponse.json({ error: 'tags 必须是数组' }, { status: 400 });
+      return apiError('tags 必须是数组', 400);
     }
 
     const updatedTags = await setMediaTags(id, tags);
     return NextResponse.json({ tags: updatedTags });
   } catch (error) {
-    console.error('更新媒体标签失败：', error);
-    return NextResponse.json({ error: '更新失败' }, { status: 500 });
+    return apiErrorFrom(error, '更新失败', '更新媒体标签失败：');
   }
 }
