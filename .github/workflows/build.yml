@@ -1,0 +1,85 @@
+name: build
+
+# 为什么需要这个 workflow：
+# 最近两次 Vercel 部署失败，本地验证却全绿：
+#   1. Preview 环境缺 DATABASE_URL（作用域只配了 Production）→ 构建期 Collecting page data 阶段抛错
+#   2. defineRoute 的路由签名不满足 Next15 的 RouteContext 约束 → 报
+#      Route "app/api/admin/friend-links/route.ts" has an invalid "GET" export
+# 共同根因：本地 pre-push 与 CI 只跑 tsc --noEmit / vitest / eslint，从不跑 next build。
+# 而 Next15 的逐路由类型校验文件（.next/types/app/**/route.ts）只在 next build 时生成，
+# tsc --noEmit 与 next typegen 都抓不到这类错误。本 workflow 把 next build 纳入合并前校验。
+#
+# 数据库方案（issue #38 方案 B）：用 service 容器起临时 postgres，
+# - 不依赖外部 Neon 分支库与额外 secrets，每个 PR 独立、互不污染
+# - build 前的 db:migrate:deploy 需要 MIGRATE_ON_DEPLOY=1 才会执行迁移
+#   （decideMigrate 默认跳过非 Vercel 生产环境，不置位则表不存在，Collecting page data 会失败）
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# 同一分支的新推送取消上一次未完成的构建，避免排队浪费 runner
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: next build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: blog
+          POSTGRES_PASSWORD: blog
+          POSTGRES_DB: blog
+        ports:
+          - 5432:5432
+        # 等库真正可接受连接再跑步骤，避免迁移阶段连接被拒
+        options: >-
+          --health-cmd "pg_isready -U blog -d blog"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      # 空库，随 job 生命周期销毁；池化/直连指向同一个本地实例
+      DATABASE_URL: postgresql://blog:blog@127.0.0.1:5432/blog
+      DATABASE_URL_UNPOOLED: postgresql://blog:blog@127.0.0.1:5432/blog
+      # 非 Vercel 环境默认跳过迁移，这里强制开启，让 schema 在建库后就位
+      MIGRATE_ON_DEPLOY: '1'
+      # 以下为构建期占位值，仅用于让模块初始化通过；不代表真实凭据
+      # BETTER_AUTH_SECRET 需足够长；ENCRYPTION_KEY 必须是 32 字节的 Base64（AES-256-GCM 要求）
+      BETTER_AUTH_SECRET: ci-placeholder-secret-not-used-in-production-32chars
+      BETTER_AUTH_URL: http://localhost:3000
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # 不使用 --ignore-scripts：sharp / unrs-resolver 等依赖需要生命周期脚本（原生二进制），
+      # 忽略会导致构建失败
+      - name: Install dependencies
+        run: npm ci
+
+      # build = db:migrate:deploy && next build（见 package.json）
+      # 迁移由 MIGRATE_ON_DEPLOY=1 触发，随后 next build 在真实库上收集页面数据，
+      # 从而覆盖「路由签名校验」与「页面数据获取」两类只有构建期才暴露的错误
+      - name: Build
+        run: npm run build
