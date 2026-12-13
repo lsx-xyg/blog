@@ -18,6 +18,11 @@ import { encryptIfAvailable, decryptIfAvailable } from '@/lib/crypto/server';
 import { getStorageSettings, getPrivateStorageSettings } from '@/lib/settings/server';
 import { setSetting } from '@/lib/settings/server/store';
 import { StorageChannel, STORAGE_CHANNEL_META } from '@/lib/storage/shared/channels';
+import {
+  STORAGE_DRIVER_META,
+  driverSecretFields,
+  driverRequiredFields,
+} from '@/lib/storage/shared/drivers';
 
 /** 各驱动在档案 config JSONB 里的字段布局（即 StorageSettings 对应驱动的子对象） */
 export type ProfileConfig = Partial<
@@ -27,21 +32,14 @@ export type ProfileConfig = Partial<
     StorageSettings['webdav']
 >;
 
-/** 各驱动的敏感字段（写入加密 / 读出解密 / GET 出裁剪为 configured 布尔） */
-const SECRET_FIELDS: Record<string, string[]> = {
-  GITHUB: ['token'],
-  S3: ['accessKey', 'secretKey'],
-  WEBDAV: ['password'],
-  LOCAL: [],
-};
+/** 各驱动的敏感 / 必填字段 —— 由驱动注册表（shared/drivers.ts）派生，不再手写第二份 */
+const SECRET_FIELDS = Object.fromEntries(
+  STORAGE_DRIVER_VALUES.map((d) => [d, driverSecretFields(d)]),
+) as Record<StorageDriverType, string[]>;
 
-/** 各驱动的必填字段（校验 + 测试连接前检查） */
-const REQUIRED_FIELDS: Record<string, string[]> = {
-  GITHUB: ['owner', 'repo', 'token'],
-  S3: ['endpoint', 'bucket', 'accessKey', 'secretKey'],
-  WEBDAV: ['url', 'username', 'password'],
-  LOCAL: [],
-};
+const REQUIRED_FIELDS = Object.fromEntries(
+  STORAGE_DRIVER_VALUES.map((d) => [d, driverRequiredFields(d)]),
+) as Record<StorageDriverType, string[]>;
 
 /** 客户端视图：敏感字段只出 configured 布尔 */
 export type StorageProfileView = {
@@ -241,19 +239,10 @@ export async function ensureStorageProfilesSeeded(): Promise<void> {
   seeded = true;
 }
 
-/** 从 StorageSettings 里挑出对应驱动的配置子对象 */
+/** 从 StorageSettings 里挑出对应驱动的配置子对象（键名由驱动声明提供） */
 function pickDriverConfig(driver: StorageDriverType, settings: StorageSettings): ProfileConfig {
-  switch (driver) {
-    case 'GITHUB':
-      return { ...settings.github };
-    case 'S3':
-      return { ...settings.s3 };
-    case 'WEBDAV':
-      return { ...settings.webdav };
-    case 'LOCAL':
-    default:
-      return { ...settings.local };
-  }
+  const key = STORAGE_DRIVER_META[driver].legacySettingsKey;
+  return key ? ({ ...settings[key] } as ProfileConfig) : {};
 }
 
 /** 校验档案必填字段是否齐备（返回缺失字段列表，空数组 = 就绪） */
