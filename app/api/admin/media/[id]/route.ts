@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 import { getMediaById, updateMedia, deleteMedia, resolveMediaPlatform } from '@/lib/media/server';
 import { getStorageDriverForPlatform, getStorageDriver } from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
@@ -16,13 +17,13 @@ import { MediaType } from '@/lib/types/media';
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   const { id } = await params;
   const existing = await getMediaById(id);
   if (!existing) {
-    return NextResponse.json({ error: '媒体不存在' }, { status: 404 });
+    return apiError('媒体不存在', 404);
   }
 
   try {
@@ -43,21 +44,20 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const item = await updateMedia(id, updateData);
     return NextResponse.json({ item });
   } catch (error) {
-    console.error('更新媒体失败：', error);
-    return NextResponse.json({ error: '更新失败' }, { status: 500 });
+    return apiErrorFrom(error, '更新失败', '更新媒体失败：');
   }
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   const { id } = await params;
   const existing = await getMediaById(id);
   if (!existing) {
-    return NextResponse.json({ error: '媒体不存在' }, { status: 404 });
+    return apiError('媒体不存在', 404);
   }
 
   try {
@@ -79,7 +79,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     await deleteMedia(id);
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('删除媒体失败：', error);
-    return NextResponse.json({ error: '删除失败' }, { status: 500 });
+    return apiErrorFrom(error, '删除失败', '删除媒体失败：');
   }
 }

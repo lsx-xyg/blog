@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 import { findUnusedMedia, batchDeleteMedia } from '@/lib/media/server';
 import { getStorageDriverForPlatform, getStorageDriver } from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
@@ -15,7 +16,7 @@ import { StorageChannel } from '@/lib/storage/shared/channels';
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   try {
@@ -25,15 +26,14 @@ export async function GET() {
       total: unusedMedia.length,
     });
   } catch (error) {
-    console.error('获取未使用图片失败：', error);
-    return NextResponse.json({ error: '获取失败' }, { status: 500 });
+    return apiErrorFrom(error, '获取失败', '获取未使用图片失败：');
   }
 }
 
 export async function DELETE(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   try {
@@ -81,7 +81,6 @@ export async function DELETE(request: Request) {
       ids: deletedIds,
     });
   } catch (error) {
-    console.error('删除未使用图片失败：', error);
-    return NextResponse.json({ error: '删除失败' }, { status: 500 });
+    return apiErrorFrom(error, '删除失败', '删除未使用图片失败：');
   }
 }
