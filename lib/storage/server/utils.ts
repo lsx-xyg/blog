@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
+import sharp from 'sharp';
 import { ALLOWED_IMAGE_MIME_TYPES, MAX_IMAGE_SIZE } from '@/lib/types/storage';
 
 /** 生成存储键：YYYY/MM/uuid.ext
@@ -46,4 +47,54 @@ export function mimeToExt(mimeType: string): string {
     'image/gif': '.gif',
   };
   return map[mimeType] || '';
+}
+
+/** sharp 探测到的真实格式 → 允许的 MIME（与 ALLOWED_IMAGE_MIME_TYPES 对齐） */
+const DETECTED_FORMAT_TO_MIME: Record<string, string> = {
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
+/**
+ * 校验图片「真实内容」与声明的 MIME 是否一致（P1 安全加固）。
+ *
+ * validateImage 只信客户端传来的 Content-Type，攻击者可把任意文件
+ * 标成 image/png 绕过。本函数用 sharp 解码嗅探真实格式：
+ * - 无法解码（非图片 / 损坏文件）→ 拒绝
+ * - 真实格式不在白名单 → 拒绝
+ * - 真实格式与声明 MIME 不一致 → 拒绝
+ */
+export async function validateImageContent(
+  buffer: Buffer,
+  declaredMimeType: string,
+): Promise<{ valid: boolean; error?: string }> {
+  let format: string | undefined;
+  try {
+    format = (await sharp(buffer).metadata()).format;
+  } catch {
+    return { valid: false, error: '文件内容不是有效的图片' };
+  }
+
+  if (!format) {
+    return { valid: false, error: '无法识别图片格式' };
+  }
+
+  const detectedMime = DETECTED_FORMAT_TO_MIME[format.toLowerCase()];
+  if (!detectedMime) {
+    return { valid: false, error: `不支持的图片格式：${format}` };
+  }
+
+  const normalizedDeclared =
+    declaredMimeType.toLowerCase() === 'image/jpg' ? 'image/jpeg' : declaredMimeType.toLowerCase();
+  if (normalizedDeclared !== detectedMime) {
+    return {
+      valid: false,
+      error: `图片真实格式（${detectedMime}）与声明类型（${declaredMimeType}）不一致`,
+    };
+  }
+
+  return { valid: true };
 }

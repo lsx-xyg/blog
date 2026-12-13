@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
 import { listMedia, countMedia, createMedia, probeImageDimensions } from '@/lib/media/server';
-import { getStorageDriver } from '@/lib/storage/server';
+import { getStorageDriver, validateImage, validateImageContent } from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import { MediaType } from '@/lib/types/media';
 import { StorageDriverType } from '@/lib/types/storage';
@@ -92,8 +92,16 @@ export async function POST(request: Request) {
       }
     }
 
-    // 读取文件内容
+    // 校验格式/大小 + 真实内容（防止伪造 Content-Type 上传恶意文件，P1 安全加固）
+    const basicCheck = validateImage(file.type, file.size);
+    if (!basicCheck.valid) {
+      return NextResponse.json({ error: basicCheck.error }, { status: 400 });
+    }
     const buffer = Buffer.from(await file.arrayBuffer());
+    const contentCheck = await validateImageContent(buffer, file.type);
+    if (!contentCheck.valid) {
+      return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+    }
 
     // 按媒体类型路由到对应通道（文章图 → upload，相册 → gallery，绑定见后台存储设置）
     const driver = await getStorageDriver(channelForMediaType(type));
