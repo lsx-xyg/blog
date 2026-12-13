@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
-import { getStorageDriver, getStorageDriverForPlatform, validateImage } from '@/lib/storage/server';
+import {
+  getStorageDriver,
+  getStorageDriverForPlatform,
+  guardUploadBuffer,
+  validateImage,
+  validateImageContent,
+} from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import { probeImageDimensions, resolveMediaPlatform } from '@/lib/media/server';
 
@@ -43,6 +49,18 @@ export async function POST(request: NextRequest) {
 
     // 读取文件内容
     const buffer = Buffer.from(await file.arrayBuffer());
+
+    // 校验真实内容：防止伪造 Content-Type 上传非图片（P1 安全加固）
+    const contentCheck = await validateImageContent(buffer, file.type);
+    if (!contentCheck.valid) {
+      return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+    }
+
+    // 病毒扫描（可选，默认关闭）：启用后发现病毒或服务异常均拒绝上传（fail-closed）
+    const scan = await guardUploadBuffer(buffer);
+    if (!scan.ok) {
+      return NextResponse.json({ error: scan.reason }, { status: 400 });
+    }
 
     // 按通道解析驱动：编辑器上传固定走「文章图片」通道（绑定档案见后台存储设置）
     const driver = await getStorageDriver(StorageChannel.UPLOAD);

@@ -1,7 +1,7 @@
 /**
  * 文章数据访问层（T4：列表/详情/浏览量；T7：全量轻量元数据 + 服务端过滤预留）
  */
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, countDistinct, desc, eq, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { posts, tags, postTags } from '@/db/schema';
 import { getOrCreateTags } from '@/lib/tags/server';
@@ -126,6 +126,36 @@ export async function incrementViewCount(id: string) {
     .set({ viewCount: sql`${posts.viewCount} + 1` })
     .where(eq(posts.id, id))
     .returning({ id: posts.id, viewCount: posts.viewCount });
+}
+
+/**
+ * 首页统计：已发布文章数 / 精选数 / 去重标签数（P2 性能优化）
+ *
+ * 原先首页为拿这 3 个数字会调用 listPublishedPostMeta() 拉全量元数据
+ * （含 post_tags / tags 两张 JOIN，返回 N 行后在内存里 filter/Set）。
+ * 这里直接用 SQL 聚合，数据库只返回一行，避免大博客下全量传输与内存开销。
+ */
+export async function getPublishedPostsStats(): Promise<{
+  postCount: number;
+  featuredCount: number;
+  tagCount: number;
+}> {
+  const [row] = await db
+    .select({
+      // postTags JOIN 会让一篇文章出现多行，文章数/精选数需对 id 去重
+      postCount: countDistinct(posts.id),
+      featuredCount: sql<number>`count(distinct ${posts.id}) filter (where ${posts.featured})`,
+      tagCount: countDistinct(postTags.tagId),
+    })
+    .from(posts)
+    .leftJoin(postTags, eq(postTags.postId, posts.id))
+    .where(eq(posts.status, PostStatus.PUBLISHED));
+
+  return {
+    postCount: Number(row?.postCount ?? 0),
+    featuredCount: Number(row?.featuredCount ?? 0),
+    tagCount: Number(row?.tagCount ?? 0),
+  };
 }
 
 /**

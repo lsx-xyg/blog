@@ -1,8 +1,8 @@
 /**
  * 数据库 schema（SPEC §4）
- * - 14 张业务表 + Better Auth 4 张核心表（user/session/account/verification）
+ * - 15 张业务表 + Better Auth 4 张核心表（user/session/account/verification）
  *   业务表：posts / tags / post_tags / media / media_tags / settings / storage_profiles /
- *           friend_links / backup_records / backup_audit_logs /
+ *           friend_links / backup_records / backup_audit_logs / secret_reveal_logs /
  *           guiders / user_guide_progress / user_events / guide_step_events
  * - 枚举值全大写（post_status / media_type / storage_driver / backup_trigger / backup_audit_action / guide_status / guide_progress_status / video_status / video_visibility / video_source）
  * - 标签 name 原样存储（大小写敏感），slug 唯一冲突加后缀
@@ -351,6 +351,30 @@ export const backupAuditLogs = pgTable(
   }),
 );
 
+/* ---------- secret_reveal_logs 敏感配置查看审计表 ---------- */
+
+export const secretRevealLogs = pgTable(
+  'secret_reveal_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    // 操作人邮箱（敏感查看必须登录，非空）
+    userEmail: text('user_email').notNull(),
+    // 查看的字段名（白名单 key，如 storage.github.token）
+    fieldKey: text('field_key').notNull(),
+    // 操作人 IP 地址
+    ipAddress: text('ip_address'),
+    // 操作人 User-Agent
+    userAgent: text('user_agent'),
+    // 查看时间
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    userEmailIdx: index('secret_reveal_user_email_idx').on(table.userEmail),
+    fieldKeyIdx: index('secret_reveal_field_key_idx').on(table.fieldKey),
+    createdAtIdx: index('secret_reveal_created_at_idx').on(table.createdAt),
+  }),
+);
+
 /* ---------- guiders 引导配置表（Onboarding Guide） ---------- */
 
 export const guiders = pgTable(
@@ -462,6 +486,8 @@ export type BackupRecord = typeof backupRecords.$inferSelect;
 export type NewBackupRecord = typeof backupRecords.$inferInsert;
 export type BackupAuditLog = typeof backupAuditLogs.$inferSelect;
 export type NewBackupAuditLog = typeof backupAuditLogs.$inferInsert;
+export type SecretRevealLog = typeof secretRevealLogs.$inferSelect;
+export type NewSecretRevealLog = typeof secretRevealLogs.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Guider = typeof guiders.$inferSelect;

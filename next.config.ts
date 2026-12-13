@@ -94,11 +94,8 @@ const nextConfig: NextConfig = {
         hostname: 'cdn.jsdelivr.net',
         pathname: '**',
       },
-      {
-        protocol: 'https',
-        hostname: '**',
-        pathname: '**',
-      },
+      // 安全：不使用 hostname: '**' 通配。站内图片统一走 /m/{key} 路由，
+      // 需要新增外部图床域名时在此显式登记，避免 next/image 优化器被滥用为任意 URL 代理。
     ],
     // 支持的图片格式，优先 AVIF，然后 WebP
     formats: ['image/avif', 'image/webp'],
