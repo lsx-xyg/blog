@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
-import { listPublishedPosts, listPublishedPostMeta } from '@/lib/posts/server';
+import { listPublishedPosts, getPublishedPostsStats } from '@/lib/posts/server';
 import { FileText, Tags, Star } from 'lucide-react';
 import { getSiteSettings } from '@/lib/settings/server';
 import { getSiteUrlAsync, buildHomeTitle, buildHomeDescription } from '@/lib/seo/shared';
@@ -44,12 +44,12 @@ const PAGE_SIZE = 9;
 export default async function Home() {
   const site = await getSiteSettings();
   // 首屏 SSR 第一页（SEO），PostWall 挂载后拉全量元数据做筛选/搜索/分批渲染
-  const initialPosts = await listPublishedPosts({ limit: PAGE_SIZE });
-  // 统计数据：文章数/标签数/精选数
-  const allMetas = await listPublishedPostMeta();
-  const postCount = allMetas.length;
-  const featuredCount = allMetas.filter((m) => m.featured).length;
-  const tagCount = new Set(allMetas.flatMap((m) => m.tags)).size;
+  // 统计数据走 SQL 聚合，不再拉全量元数据到内存里计算（P2 性能优化）
+  const [initialPosts, stats] = await Promise.all([
+    listPublishedPosts({ limit: PAGE_SIZE }),
+    getPublishedPostsStats(),
+  ]);
+  const { postCount, featuredCount, tagCount } = stats;
 
   return (
     <div className="container mx-auto px-4 py-16">
