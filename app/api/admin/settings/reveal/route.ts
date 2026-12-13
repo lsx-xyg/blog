@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { verifyPassword } from 'better-auth/crypto';
 import { auth } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
-import { getSetting } from '@/lib/settings/server';
+import { getSetting, logSecretReveal } from '@/lib/settings/server';
 import { decryptIfAvailable } from '@/lib/crypto/server';
 import { db } from '@/db';
 import { accounts } from '@/db/schema';
@@ -103,8 +103,8 @@ export async function POST(request: Request) {
   }
   const value = decryptIfAvailable(encrypted);
 
-  // 查看日志（谁、何时、查看了哪个字段）
-  console.log(`[SECRET-REVEAL] user=${email} key=${key} at=${new Date().toISOString()}`);
+  // 查看审计落库（谁、何时、查看了哪个字段 + IP/UA）；审计失败不影响主流程
+  await logSecretReveal(email ?? 'unknown', dbKey, request);
 
   return NextResponse.json({ value }, { headers: { 'Cache-Control': 'no-store' } });
 }
