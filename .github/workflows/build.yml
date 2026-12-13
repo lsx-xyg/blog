@@ -64,11 +64,13 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
 
     steps:
+      # 用 v7 / v7 而非仓库其他 workflow 的 v4：v4 仍声明 node20 运行时，已被 GitHub
+      # 强制在 node24 上执行并给出弃用告警（新建 workflow 直接用当前版本，避免后续失效）
       - name: Checkout
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
