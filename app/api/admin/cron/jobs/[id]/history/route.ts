@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { getJobHistory } from '@/lib/cron/server';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,9 +23,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ history });
   } catch (error) {
     console.error('获取任务执行历史失败：', error);
-    return NextResponse.json(
-      { error: '获取任务执行历史失败', detail: String(error) },
-      { status: 500 },
-    );
+    return AppError.internal('获取任务执行历史失败', error).toResponse();
   }
 }

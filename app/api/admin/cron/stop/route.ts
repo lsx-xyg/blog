@@ -9,6 +9,7 @@ import { findSystemJob, updateCronJob } from '@/lib/cron/server';
 import { getDeployPlatform } from '@/lib/settings/server';
 import { CronDeployPlatform } from '@/lib/types/settings';
 import { getSystemJobPreset } from '@/lib/cron/shared';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,10 +47,7 @@ export async function POST(req: Request) {
       });
     } catch (error) {
       console.error('停止系统定时任务失败：', error);
-      return NextResponse.json(
-        { error: '停止定时任务失败', detail: String(error) },
-        { status: 500 },
-      );
+      return AppError.internal('停止定时任务失败', error).toResponse();
     }
   } else {
     return NextResponse.json({

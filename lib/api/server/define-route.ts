@@ -19,16 +19,13 @@
 import { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { requireAdmin, auth } from '@/lib/auth/server';
+import { AppError, errorResponse, toErrorResponse, type ErrorBody } from './app-error';
 
 /** 鉴权级别：admin=管理员（404 伪装）/ session=需登录 / public=公开 */
 export type RouteAuth = 'admin' | 'session' | 'public';
 
-/** 统一错误响应体 */
-export interface RouteErrorBody {
-  error: string;
-  /** 校验失败时的字段错误（zod flatten） */
-  fieldErrors?: Record<string, string[]>;
-}
+/** 统一错误响应体（与 AppError 共用，避免两套结构） */
+export type RouteErrorBody = ErrorBody;
 
 type AnySchema = z.ZodType<any, any, any>;
 type Infer<T extends AnySchema | undefined> = T extends AnySchema ? z.output<T> : undefined;
@@ -56,13 +53,13 @@ export interface DefineRouteOptions<
   }) => Promise<unknown> | unknown;
 }
 
-/** 统一错误响应（供测试与 handler 主动返回使用） */
+/** 统一错误响应（兼容层，供测试与 handler 主动返回使用；内部统一走 AppError） */
 export function routeError(
   error: string,
   status: number,
   fieldErrors?: Record<string, string[]>,
 ): NextResponse<RouteErrorBody> {
-  return NextResponse.json(fieldErrors ? { error, fieldErrors } : { error }, { status });
+  return errorResponse(error, status, fieldErrors);
 }
 
 /**
@@ -113,10 +110,10 @@ export function defineRoute<
     let session: Awaited<ReturnType<typeof requireAdmin>> = null;
     if (authLevel === 'admin') {
       session = await requireAdmin(request);
-      if (!session) return routeError('Not Found', 404); // 404 伪装，防后台探测
+      if (!session) return AppError.notFound().toResponse(); // 404 伪装，防后台探测
     } else if (authLevel === 'session') {
       const s = await auth.api.getSession({ headers: request.headers });
-      if (!s) return routeError('未登录', 401);
+      if (!s) return AppError.unauthorized().toResponse();
       session = s;
     }
     // public：不查询会话（避免读 cookie/DB 的无谓开销）；session 保持 null
@@ -130,11 +127,10 @@ export function defineRoute<
       if (querySchema) {
         const parsed = querySchema.safeParse(parseSearchParams(new URL(request.url).searchParams));
         if (!parsed.success) {
-          return routeError(
-            '查询参数无效',
-            400,
+          return AppError.validation(
             parsed.error.flatten().fieldErrors as Record<string, string[]>,
-          );
+            '查询参数无效',
+          ).toResponse();
         }
         query = parsed.data;
       }
@@ -142,11 +138,10 @@ export function defineRoute<
         const rawParams = (await context?.params) ?? {};
         const parsed = paramsSchema.safeParse(rawParams);
         if (!parsed.success) {
-          return routeError(
-            '路径参数无效',
-            400,
+          return AppError.validation(
             parsed.error.flatten().fieldErrors as Record<string, string[]>,
-          );
+            '路径参数无效',
+          ).toResponse();
         }
         params = parsed.data;
       }
@@ -155,22 +150,21 @@ export function defineRoute<
         try {
           rawBody = await request.json();
         } catch {
-          return routeError('请求体不是合法 JSON', 400);
+          return AppError.badRequest('请求体不是合法 JSON').toResponse();
         }
         const parsed = bodySchema.safeParse(rawBody);
         if (!parsed.success) {
-          return routeError(
-            '请求参数无效',
-            400,
+          return AppError.validation(
             parsed.error.flatten().fieldErrors as Record<string, string[]>,
-          );
+            '请求参数无效',
+          ).toResponse();
         }
         body = parsed.data;
       }
     } catch (error) {
       // 入参解析阶段的未知异常（如 URL 构造失败）
       console.error('[defineRoute] 入参解析失败：', error);
-      return routeError('请求处理失败', 500);
+      return AppError.internal('请求处理失败', error).toResponse();
     }
 
     // 3) 执行业务
@@ -180,8 +174,11 @@ export function defineRoute<
       if (result instanceof Response) return result;
       return NextResponse.json(result);
     } catch (error) {
-      console.error('[defineRoute] 处理失败：', error);
-      return routeError('服务器内部错误', 500);
+      // AppError 按业务码/状态透传；未知异常一律转 500 通用文案，原始异常不泄漏
+      if (!(error instanceof AppError)) {
+        console.error('[defineRoute] 处理失败：', error);
+      }
+      return toErrorResponse(error);
     }
   };
 }

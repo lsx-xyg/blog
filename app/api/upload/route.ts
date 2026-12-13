@@ -10,6 +10,7 @@ import {
 } from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import { probeImageDimensions, resolveMediaPlatform } from '@/lib/media/server';
+import { AppError } from '@/lib/api/server';
 
 /** 上传图片 API
  *
@@ -81,9 +82,9 @@ export async function POST(request: NextRequest) {
       storageDriver: driver.name.toUpperCase(),
     });
   } catch (error) {
+    // 不再回传底层异常 message（可能含路径/密钥等敏感信息）
     console.error('[upload] 上传失败：', error);
-    const message = error instanceof Error ? error.message : '上传失败';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return AppError.internal('上传失败', error).toResponse();
   }
 }
 
@@ -113,7 +114,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true, key });
   } catch (error) {
     console.error('[upload] 删除失败：', error);
-    const message = error instanceof Error ? error.message : '删除失败';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return AppError.internal('删除失败', error).toResponse();
   }
 }

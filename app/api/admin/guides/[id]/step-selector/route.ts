@@ -8,6 +8,7 @@ import { db } from '@/db';
 import { guiders } from '@/db/schema';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import type { GuideStep } from '@/lib/types/guides';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,9 +76,6 @@ export async function PATCH(request: Request, context: RouteContext) {
     });
   } catch (error) {
     console.error('保存步骤选择器失败：', error);
-    return NextResponse.json(
-      { error: '保存步骤选择器失败', detail: String(error) },
-      { status: 500 },
-    );
+    return AppError.internal('保存步骤选择器失败', error).toResponse();
   }
 }

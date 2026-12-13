@@ -22,6 +22,7 @@ import { after } from 'next/server';
 import { publishScheduledPosts } from '@/lib/posts/server';
 import { verifyCronRequest } from '@/lib/cron/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,7 +54,8 @@ export async function GET(req: Request) {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
+    // 原始异常仅记入服务端日志，不回传客户端（防信息泄漏）
     console.error('定时发布扫描失败：', error);
-    return NextResponse.json({ error: '定时发布扫描失败', detail: String(error) }, { status: 500 });
+    return AppError.internal('定时发布扫描失败', error).toResponse();
   }
 }

@@ -12,6 +12,7 @@ import {
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import { MediaType } from '@/lib/types/media';
 import { StorageDriverType } from '@/lib/types/storage';
+import { AppError } from '@/lib/api/server';
 
 /**
  * 媒体类型 → 存储通道（media.type 决定图片进哪个档案）
@@ -140,7 +141,6 @@ export async function POST(request: Request) {
     return NextResponse.json(mediaRecord, { status: 201 });
   } catch (error) {
     console.error('上传媒体失败：', error);
-    const message = error instanceof Error ? error.message : '上传失败';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return AppError.internal('上传失败', error).toResponse();
   }
 }

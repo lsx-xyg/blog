@@ -18,6 +18,7 @@ import { db } from '@/db';
 import { settings } from '@/db/schema';
 import { inArray } from 'drizzle-orm';
 import { decryptIfAvailable, isEncryptionAvailable } from '@/lib/crypto/server';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,6 +72,6 @@ export async function GET(req: Request) {
     });
   } catch (error) {
     console.error('检测加密状态失败：', error);
-    return NextResponse.json({ error: '检测加密状态失败', detail: String(error) }, { status: 500 });
+    return AppError.internal('检测加密状态失败', error).toResponse();
   }
 }
