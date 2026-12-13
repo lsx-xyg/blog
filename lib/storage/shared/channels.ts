@@ -9,6 +9,7 @@
  *   factory / API / UI 全部自动跟随，无需改其他代码。
  */
 import { MediaType } from '@/lib/types/media';
+import type { StorageVisibility } from './drivers';
 
 /** 存储用途（通道）枚举 */
 export const StorageChannel = {
@@ -28,7 +29,7 @@ export type StorageChannel = (typeof StorageChannel)[keyof typeof StorageChannel
 export const STORAGE_CHANNEL_VALUES = Object.values(StorageChannel) as StorageChannel[];
 
 /** 通道可见性：public = 承载公开访问资源（必须有公网 URL），private = 仅服务端存取 */
-export type StorageVisibility = 'public' | 'private';
+export type { StorageVisibility } from './drivers';
 
 /** 通道元数据 */
 export type StorageChannelMeta = {
@@ -81,29 +82,5 @@ export const STORAGE_CHANNEL_META: Record<StorageChannel, StorageChannelMeta> = 
   },
 };
 
-/** 驱动元数据（UI 与校验用） */
-export const STORAGE_DRIVER_META: Record<
-  string,
-  { label: string; visibility: StorageVisibility[]; description: string }
-> = {
-  LOCAL: {
-    label: '本地磁盘',
-    visibility: ['public', 'private'],
-    description: '存到服务器本地目录（Vercel 上无持久化文件系统，仅开发/自托管可用）',
-  },
-  GITHUB: {
-    label: 'GitHub 仓库',
-    visibility: ['public', 'private'],
-    description: 'GitHub 公开/私有仓库 + CDN/反代加速',
-  },
-  S3: {
-    label: 'S3 兼容对象存储',
-    visibility: ['public', 'private'],
-    description: 'Cloudflare R2 / 阿里云 OSS / MinIO 等（填对应 endpoint 即可）',
-  },
-  WEBDAV: {
-    label: 'WebDAV',
-    visibility: ['private'],
-    description: '坚果云 / NAS / Alist 等（无公网直链，仅限私有用途如备份）',
-  },
-};
+/** 驱动元数据（UI 与校验用）—— 定义在共享注册表，这里保留导出以兼容既有引用 */
+export { STORAGE_DRIVER_META, STORAGE_DRIVER_METAS } from './drivers';
