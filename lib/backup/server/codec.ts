@@ -5,9 +5,13 @@
  * 不涉及数据库与存储，纯字符串/Buffer 变换，可独立单测。
  */
 import { decryptIfAvailable, encryptIfAvailable, isEncryptionAvailable } from '@/lib/crypto/server';
+import { AppError } from '@/lib/api/server/app-error';
 
 /** 备份版本 */
 export const BACKUP_VERSION = '1.0';
+
+/** 解密失败的对外文案：给部署者最直接的修复线索，且不含密钥内容本身 */
+const DECRYPT_FAILED_MESSAGE = '备份文件解密失败，请检查 ENCRYPTION_KEY 配置';
 
 /** 加密备份文件的魔数标记（用于判断文件是否已加密） */
 export const ENCRYPTED_MAGIC = 'BACKUP_ENC_V1:';
@@ -71,9 +75,11 @@ export function decodeBackupContent(buffer: Buffer): Buffer {
       return Buffer.from(decrypted, 'utf-8');
     }
     console.error('[backup] 备份文件解密失败（可能是 ENCRYPTION_KEY 未配置或不正确）');
-    throw new Error('备份文件解密失败，请检查 ENCRYPTION_KEY 配置');
+    throw AppError.internal(DECRYPT_FAILED_MESSAGE);
   } catch (e) {
+    // 上面主动抛的业务错误不再二次包装（原实现会拼出「解密失败: 解密失败: ...」）
+    if (e instanceof AppError) throw e;
     console.error('[backup] 备份文件解密异常：', e);
-    throw new Error(`备份文件解密失败: ${e instanceof Error ? e.message : String(e)}`);
+    throw AppError.internal(DECRYPT_FAILED_MESSAGE, e);
   }
 }

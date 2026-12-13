@@ -8,6 +8,7 @@ import { generateKey } from '../utils';
 import type { StorageSettings } from '@/lib/types/settings';
 import { stripEdgeSlashes, trimTrailingSlashes } from '@/lib/shared/utils';
 import { getEnv } from '@/lib/env/server';
+import { AppError } from '@/lib/api/server/app-error';
 
 /** WebDAV 存储驱动（坚果云 / NAS / Alist / Nextcloud 等）
  *
@@ -51,9 +52,9 @@ export class WebdavStorageDriver implements StorageDriverInterface {
   }
 
   private assertConfigured(): void {
-    if (!this.base) throw new Error('WebDAV 档案未配置服务地址（url）');
+    if (!this.base) throw AppError.badRequest('WebDAV 档案未配置服务地址（url）');
     if (!this.config.username || !this.config.password) {
-      throw new Error('WebDAV 档案未配置用户名或密码');
+      throw AppError.badRequest('WebDAV 档案未配置用户名或密码');
     }
   }
 

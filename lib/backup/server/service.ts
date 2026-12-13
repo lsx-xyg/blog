@@ -34,6 +34,7 @@ import type { BackupSettings } from '@/lib/types/settings';
 import { isEncryptionAvailable } from '@/lib/crypto/server';
 import { getBackupSettings } from '@/lib/settings/server';
 import { isRetentionEnabled, planPrune } from '../shared/retention';
+import { AppError } from '@/lib/api/server/app-error';
 import type { PruneResult } from '../shared/retention';
 import { eq, desc } from 'drizzle-orm';
 import {
@@ -103,7 +104,9 @@ export async function exportBackup(): Promise<BackupData> {
 export async function importBackup(backupData: BackupData): Promise<void> {
   // 验证版本
   if (backupData.version !== BACKUP_VERSION) {
-    throw new Error(`不支持的备份版本: ${backupData.version}，当前版本: ${BACKUP_VERSION}`);
+    throw AppError.badRequest(
+      `不支持的备份版本: ${backupData.version}，当前版本: ${BACKUP_VERSION}`,
+    );
   }
 
   // 按逆序清空表（先清依赖表，再清主表）
@@ -240,7 +243,7 @@ export async function getBackup(id: string): Promise<typeof backupRecords.$infer
 export async function deleteBackup(id: string): Promise<void> {
   const record = await getBackup(id);
   if (!record) {
-    throw new Error(`备份记录不存在: ${id}`);
+    throw AppError.notFound('备份记录不存在');
   }
 
   // 0. 记录审计日志（在删除前记录，因为删除后备份记录就不存在了）
@@ -270,7 +273,7 @@ export async function downloadBackup(
 ): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
   const record = await getBackup(id);
   if (!record) {
-    throw new Error(`备份记录不存在: ${id}`);
+    throw AppError.notFound('备份记录不存在');
   }
 
   // 从私有存储中读取文件（驱动解析：记录驱动优先，回退当前配置）
