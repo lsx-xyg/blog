@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdmin, apiError } from '@/lib/admin/server';
+import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
 import { listProfilesFull } from '@/lib/storage/server';
 import { createDriverInstance } from '@/lib/storage/server';
 import { profileMissingFields } from '@/lib/storage/server';
@@ -92,10 +92,8 @@ export async function POST(request: NextRequest) {
         : undefined,
     });
   } catch (error) {
-    console.error('存储连通性测试失败：', error);
-    return NextResponse.json({
-      success: false,
-      error: error instanceof Error ? error.message : '测试失败',
-    });
+    // 配置类错误（bucket 未填 / 凭证缺失）由驱动抛 AppError，此处会按 400 透传；
+    // 其余（网络不通、上游 5xx）一律 500 + 固定文案，原始异常只进 console。
+    return apiErrorFrom(error, '测试失败', '存储连通性测试失败：');
   }
 }

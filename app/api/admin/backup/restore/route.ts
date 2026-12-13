@@ -8,27 +8,23 @@
  */
 
 import { NextResponse } from 'next/server';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/auth/server';
-import { isAdminUser } from '@/lib/shared';
+import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
 import { importBackup, type BackupData } from '@/lib/backup/server';
 
 export const dynamic = 'force-dynamic';
 
 /** 从上传的 JSON 文件恢复数据 */
 export async function POST(request: Request) {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session || !isAdminUser(session.user)) {
-      return NextResponse.json({ error: '未授权' }, { status: 401 });
-    }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
+  try {
     // 解析上传的文件
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
 
     if (!file) {
-      return NextResponse.json({ error: '未上传备份文件' }, { status: 400 });
+      return apiError('未上传备份文件', 400);
     }
 
     // 读取文件内容
@@ -38,23 +34,19 @@ export async function POST(request: Request) {
       backupData = JSON.parse(content);
     } catch (e) {
       console.error('解析备份文件失败:', e);
-      return NextResponse.json({ error: '备份文件格式错误，不是有效的 JSON' }, { status: 400 });
+      return apiError('备份文件格式错误，不是有效的 JSON', 400);
     }
 
     // 验证备份数据结构
     if (!backupData.version || !backupData.tables) {
-      return NextResponse.json(
-        { error: '备份文件结构错误，缺少 version 或 tables 字段' },
-        { status: 400 },
-      );
+      return apiError('备份文件结构错误，缺少 version 或 tables 字段', 400);
     }
 
     // 执行恢复
     await importBackup(backupData);
 
     return NextResponse.json({ success: true, message: '数据恢复成功' });
-  } catch (e) {
-    console.error('恢复备份失败:', e);
-    return NextResponse.json({ error: '恢复备份失败' }, { status: 500 });
+  } catch (error) {
+    return apiErrorFrom(error, '恢复备份失败', '恢复备份失败：');
   }
 }

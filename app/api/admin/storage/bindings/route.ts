@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin, apiError } from '@/lib/admin/server';
+import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
 import {
   setChannelBinding,
   getChannelBindings,
@@ -92,7 +92,6 @@ export async function PUT(request: Request) {
     resetStorageDriver();
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('保存通道绑定失败：', error);
-    return apiError(error instanceof Error ? error.message : '保存失败', 400);
+    return apiErrorFrom(error, '保存失败', '保存通道绑定失败：');
   }
 }

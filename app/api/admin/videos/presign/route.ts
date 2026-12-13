@@ -12,7 +12,6 @@ import {
   presignExpiresForSize,
 } from '@/lib/videos/server/validate';
 import { apiError, apiErrorFrom } from '@/lib/admin/server';
-import { ErrorCode } from '@/lib/api/server/app-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,9 +79,6 @@ export async function POST(request: Request) {
       maxSizeMb,
     });
   } catch (error) {
-    return apiErrorFrom(error, '预签名失败', '视频预签名失败：', {
-      message: error instanceof Error ? error.message : undefined,
-      code: ErrorCode.BAD_REQUEST,
-    });
+    return apiErrorFrom(error, '预签名失败', '视频预签名失败：');
   }
 }

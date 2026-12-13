@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin, apiError } from '@/lib/admin/server';
+import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
 import {
   listProfileViews,
   getChannelBindings,
@@ -51,8 +51,7 @@ export async function POST(request: Request) {
     resetStorageDriver();
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('保存存储档案失败：', error);
-    return apiError(error instanceof Error ? error.message : '保存失败', 400);
+    return apiErrorFrom(error, '保存失败', '保存存储档案失败：');
   }
 }
 
@@ -67,7 +66,6 @@ export async function DELETE(request: Request) {
     resetStorageDriver();
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('删除存储档案失败：', error);
-    return apiError(error instanceof Error ? error.message : '删除失败', 400);
+    return apiErrorFrom(error, '删除失败', '删除存储档案失败：');
   }
 }
