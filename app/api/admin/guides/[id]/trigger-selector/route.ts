@@ -9,6 +9,7 @@ import { guiders } from '@/db/schema';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import type { GuideTargetCondition, GuideCondition } from '@/lib/types/guides';
 import { AppError } from '@/lib/api/server';
+import { apiError } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,20 +29,20 @@ export async function PATCH(request: Request, context: RouteContext) {
       !Number.isInteger(body.conditionIndex) ||
       body.conditionIndex < 0
     ) {
-      return NextResponse.json({ error: 'conditionIndex 非法' }, { status: 400 });
+      return apiError('conditionIndex 非法', 400);
     }
     if (!body.value || typeof body.value !== 'string') {
-      return NextResponse.json({ error: 'value 是必填字符串' }, { status: 400 });
+      return apiError('value 是必填字符串', 400);
     }
 
     const [guide] = await db.select().from(guiders).where(eq(guiders.id, id));
     if (!guide) {
-      return NextResponse.json({ error: '引导不存在' }, { status: 404 });
+      return apiError('引导不存在', 404);
     }
 
     const tc = guide.targetCondition as GuideTargetCondition | null;
     if (!tc || !Array.isArray(tc.conditions)) {
-      return NextResponse.json({ error: '引导没有触发条件' }, { status: 400 });
+      return apiError('引导没有触发条件', 400);
     }
     const conditions: GuideCondition[] = tc.conditions;
     let created = false;
@@ -52,7 +53,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       conditions.push(cond);
       created = true;
     } else if (!cond.field.startsWith('event_click')) {
-      return NextResponse.json({ error: '仅 event_click 触发条件支持拾取元素' }, { status: 400 });
+      return apiError('仅 event_click 触发条件支持拾取元素', 400);
     } else {
       cond = { ...cond, value: body.value };
       conditions[body.conditionIndex] = cond;

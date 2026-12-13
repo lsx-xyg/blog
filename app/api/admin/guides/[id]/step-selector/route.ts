@@ -9,6 +9,7 @@ import { guiders } from '@/db/schema';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import type { GuideStep } from '@/lib/types/guides';
 import { AppError } from '@/lib/api/server';
+import { apiError } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,15 +26,15 @@ export async function PATCH(request: Request, context: RouteContext) {
       selectorMeta?: GuideStep['selectorMeta'];
     };
     if (!body.stepId) {
-      return NextResponse.json({ error: 'stepId 是必填项' }, { status: 400 });
+      return apiError('stepId 是必填项', 400);
     }
     if (!body.selector || typeof body.selector !== 'string') {
-      return NextResponse.json({ error: 'selector 是必填字符串' }, { status: 400 });
+      return apiError('selector 是必填字符串', 400);
     }
 
     const [guide] = await db.select().from(guiders).where(eq(guiders.id, id));
     if (!guide) {
-      return NextResponse.json({ error: '引导不存在' }, { status: 404 });
+      return apiError('引导不存在', 404);
     }
 
     const steps: GuideStep[] = guide.steps;
