@@ -35,36 +35,23 @@ export function apiError(message: string, status: number): NextResponse<ErrorBod
   return NextResponse.json({ error: message, code: codeForStatus(status) }, { status });
 }
 
-/** ErrorCode → HTTP status（仅用于 apiErrorFrom 的 options.code 分支） */
-const STATUS_BY_CODE: Partial<Record<ErrorCode, number>> = {
-  [ErrorCode.BAD_REQUEST]: 400,
-  [ErrorCode.UNAUTHORIZED]: 401,
-  [ErrorCode.FORBIDDEN]: 403,
-  [ErrorCode.NOT_FOUND]: 404,
-  [ErrorCode.CONFLICT]: 409,
-  [ErrorCode.VALIDATION_FAILED]: 422,
-  [ErrorCode.INTERNAL]: 500,
-};
-
 /**
  * 未知异常 → 统一错误响应。
  *
- * - `AppError`：按其自身 code/status 透传
- * - 已知业务错误（如存储驱动抛出的配置类异常）：传 `code` 指定语义，文案用 `message`
- * - 其余一律 500 + 固定安全文案，原始异常（可能含 SQL、路径、凭证片段）只进服务端日志
+ * 只有两条出路，不存在「把 error.message 透出去」的第三条：
+ * - `AppError`（含服务层主动抛的配置类错误）：按其自身 code/status 与安全文案透传
+ * - 其余一律 500 + `fallbackMessage`，原始异常（可能含 SQL、路径、凭证片段）只进服务端日志
+ *
+ * 曾经提供过 options.message 用来「透出可操作提示」，但那等于允许把任意异常的
+ * message 交给客户端——DB 连接串、endpoint 都会顺着漏出去。需要可操作提示的场景，
+ * 应由服务层抛 AppError（见 storage 驱动的配置校验），而不是在路由层决定暴露什么。
  */
 export function apiErrorFrom(
   error: unknown,
   fallbackMessage = '操作失败',
   logLabel?: string,
-  options?: { message?: string; code?: ErrorCode },
 ): NextResponse {
   if (error instanceof AppError) return error.toResponse();
-  if (options?.code) {
-    console.error(logLabel ?? fallbackMessage, error);
-    const status = STATUS_BY_CODE[options.code] ?? 500;
-    return apiError(options.message ?? fallbackMessage, status);
-  }
   console.error(logLabel ?? fallbackMessage, error);
   return apiError(fallbackMessage, 500);
 }
