@@ -15,6 +15,7 @@
  * - 解密后的明文只在内存中使用，不返回给前端
  */
 import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
+import { getEnv } from '@/lib/env/server';
 
 /** 算法：AES-256-GCM */
 const ALGORITHM = 'aes-256-gcm';
@@ -27,7 +28,7 @@ const IV_LENGTH = 12;
  * 密钥必须是 32 字节（256 位），Base64 编码
  */
 function getEncryptionKey(): Buffer {
-  const keyBase64 = process.env.ENCRYPTION_KEY;
+  const keyBase64 = getEnv('ENCRYPTION_KEY');
   if (!keyBase64) {
     throw new Error(
       "ENCRYPTION_KEY 环境变量未设置。请生成：node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"",
@@ -85,7 +86,7 @@ export function decrypt(ciphertext: string): string {
  * 检查是否已配置加密密钥
  */
 export function isEncryptionAvailable(): boolean {
-  return !!process.env.ENCRYPTION_KEY;
+  return !!getEnv('ENCRYPTION_KEY');
 }
 
 /**

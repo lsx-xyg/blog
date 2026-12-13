@@ -1,14 +1,18 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
-import nextVitals from 'eslint-config-next/core-web-vitals';
-import nextTs from 'eslint-config-next/typescript';
+import { FlatCompat } from '@eslint/eslintrc';
 import prettier from 'eslint-config-prettier/flat';
 
+// eslint-config-next 15.x 仍是 eslintrc 风格配置（{ extends, rules }），
+// 需用 FlatCompat 转成 flat config；v16 才提供可直接展开的 flat 导出。
+// 与 package.json 中 next@15 / eslint-config-next@15 的大版本保持一致。
+const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
+
 const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
+  ...compat.extends('next/core-web-vitals', 'next/typescript'),
   {
     rules: {
-      // React Compiler 新规则（v16 引入），对旧代码过于严格
+      // v16 引入的 React Compiler 规则，在 v15 规则集中不存在；
+      // 显式关闭以便将来升级到 v16 时行为可控（对未知规则设 off 是安全的）。
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/refs': 'off',
       'react-hooks/immutability': 'off',

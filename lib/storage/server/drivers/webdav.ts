@@ -7,6 +7,7 @@ import type {
 import { generateKey } from '../utils';
 import type { StorageSettings } from '@/lib/types/settings';
 import { stripEdgeSlashes, trimTrailingSlashes } from '@/lib/shared/utils';
+import { getEnv } from '@/lib/env/server';
 
 /** WebDAV 存储驱动（坚果云 / NAS / Alist / Nextcloud 等）
  *
@@ -27,10 +28,10 @@ export class WebdavStorageDriver implements StorageDriverInterface {
 
   constructor(config?: StorageSettings['webdav']) {
     this.config = config || {
-      url: process.env.WEBDAV_URL || '',
-      username: process.env.WEBDAV_USERNAME || '',
-      password: process.env.WEBDAV_PASSWORD || '',
-      directory: process.env.WEBDAV_DIRECTORY || '',
+      url: getEnv('WEBDAV_URL') || '',
+      username: getEnv('WEBDAV_USERNAME') || '',
+      password: getEnv('WEBDAV_PASSWORD') || '',
+      directory: getEnv('WEBDAV_DIRECTORY') || '',
     };
   }
 

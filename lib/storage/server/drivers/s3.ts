@@ -14,6 +14,7 @@ import type {
 import { generateKey } from '../utils';
 import type { StorageSettings } from '@/lib/types/settings';
 import { trimTrailingSlashes } from '@/lib/shared/utils';
+import { getEnv } from '@/lib/env/server';
 
 /** S3 兼容对象存储驱动
  *
@@ -39,13 +40,13 @@ export class S3StorageDriver implements StorageDriverInterface {
 
   constructor(config?: StorageSettings['s3']) {
     this.config = config || {
-      endpoint: process.env.S3_ENDPOINT || '',
-      bucket: process.env.S3_BUCKET || '',
-      region: process.env.S3_REGION || 'auto',
-      publicBase: process.env.S3_PUBLIC_BASE || '',
-      directory: process.env.S3_DIRECTORY || '',
-      accessKey: process.env.S3_ACCESS_KEY || '',
-      secretKey: process.env.S3_SECRET_KEY || '',
+      endpoint: getEnv('S3_ENDPOINT') || '',
+      bucket: getEnv('S3_BUCKET') || '',
+      region: getEnv('S3_REGION') || 'auto',
+      publicBase: getEnv('S3_PUBLIC_BASE') || '',
+      directory: getEnv('S3_DIRECTORY') || '',
+      accessKey: getEnv('S3_ACCESS_KEY') || '',
+      secretKey: getEnv('S3_SECRET_KEY') || '',
     };
 
     this.client = new S3Client({

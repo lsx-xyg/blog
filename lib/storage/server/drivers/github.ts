@@ -8,6 +8,7 @@ import type {
 import { GithubUrlStyle as UrlStyle } from '@/lib/types/storage';
 import { generateKey } from '../utils';
 import { StorageSettings } from '@/lib/types/settings';
+import { getEnv } from '@/lib/env/server';
 
 /** GitHub 图床存储驱动（生产环境用）
  *
@@ -37,16 +38,16 @@ export class GithubStorageDriver implements StorageDriverInterface {
 
   constructor(config?: StorageSettings['github']) {
     this.config = config || {
-      owner: process.env.GITHUB_STORAGE_OWNER || 'lsx-xyg',
-      repo: process.env.GITHUB_STORAGE_REPO || 'public',
-      branch: process.env.GITHUB_STORAGE_BRANCH || 'main',
-      cdnBase: process.env.GITHUB_STORAGE_CDN_BASE || 'https://raw.githubusercontent.com',
+      owner: getEnv('GITHUB_STORAGE_OWNER') || 'lsx-xyg',
+      repo: getEnv('GITHUB_STORAGE_REPO') || 'public',
+      branch: getEnv('GITHUB_STORAGE_BRANCH') || 'main',
+      cdnBase: getEnv('GITHUB_STORAGE_CDN_BASE') || 'https://raw.githubusercontent.com',
       urlStyle:
-        process.env.GITHUB_STORAGE_URL_STYLE?.toLowerCase() === UrlStyle.AT
+        getEnv('GITHUB_STORAGE_URL_STYLE')?.toLowerCase() === UrlStyle.AT
           ? UrlStyle.AT
           : UrlStyle.PATH,
-      directory: process.env.GITHUB_STORAGE_DIRECTORY || '',
-      token: process.env.GITHUB_STORAGE_TOKEN || '',
+      directory: getEnv('GITHUB_STORAGE_DIRECTORY') || '',
+      token: getEnv('GITHUB_STORAGE_TOKEN') || '',
     };
     // 兜底：历史数据/旧配置缺 urlStyle 时按普通路径格式处理
     if (!this.config.urlStyle) {
