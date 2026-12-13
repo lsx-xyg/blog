@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/auth/server';
-import { isAdminUser } from '@/lib/shared';
 import { db } from '@/db';
 import { guideStepEvents } from '@/db/schema';
 import { count, desc, max } from 'drizzle-orm';
+import { requireAdmin } from '@/lib/admin/server';
 
 /**
  * 引导步骤失效汇总 API（#29 失效监控）
@@ -14,10 +12,8 @@ import { count, desc, max } from 'drizzle-orm';
  */
 
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const rows = await db
     .select({
@@ -44,10 +40,8 @@ export async function GET() {
 }
 
 export async function DELETE() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   await db.delete(guideStepEvents);
   return NextResponse.json({ ok: true });
