@@ -3,7 +3,12 @@ import { auth } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
 import { listMedia, countMedia, createMedia, probeImageDimensions } from '@/lib/media/server';
-import { getStorageDriver, validateImage, validateImageContent } from '@/lib/storage/server';
+import {
+  getStorageDriver,
+  guardUploadBuffer,
+  validateImage,
+  validateImageContent,
+} from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import { MediaType } from '@/lib/types/media';
 import { StorageDriverType } from '@/lib/types/storage';
@@ -101,6 +106,12 @@ export async function POST(request: Request) {
     const contentCheck = await validateImageContent(buffer, file.type);
     if (!contentCheck.valid) {
       return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+    }
+
+    // 病毒扫描（可选，默认关闭）：启用后发现病毒或服务异常均拒绝上传（fail-closed）
+    const scan = await guardUploadBuffer(buffer);
+    if (!scan.ok) {
+      return NextResponse.json({ error: scan.reason }, { status: 400 });
     }
 
     // 按媒体类型路由到对应通道（文章图 → upload，相册 → gallery，绑定见后台存储设置）

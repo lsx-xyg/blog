@@ -4,6 +4,7 @@ import { isAdminUser } from '@/lib/shared';
 import {
   getStorageDriver,
   getStorageDriverForPlatform,
+  guardUploadBuffer,
   validateImage,
   validateImageContent,
 } from '@/lib/storage/server';
@@ -53,6 +54,12 @@ export async function POST(request: NextRequest) {
     const contentCheck = await validateImageContent(buffer, file.type);
     if (!contentCheck.valid) {
       return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+    }
+
+    // 病毒扫描（可选，默认关闭）：启用后发现病毒或服务异常均拒绝上传（fail-closed）
+    const scan = await guardUploadBuffer(buffer);
+    if (!scan.ok) {
+      return NextResponse.json({ error: scan.reason }, { status: 400 });
     }
 
     // 按通道解析驱动：编辑器上传固定走「文章图片」通道（绑定档案见后台存储设置）
