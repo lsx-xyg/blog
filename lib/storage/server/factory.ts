@@ -1,11 +1,6 @@
 import { type StorageDriverInterface, StorageDriverType } from '@/lib/types/storage';
 import { getStorageSettings, getPrivateStorageSettings } from '@/lib/settings/server';
-import {
-  LocalStorageDriver,
-  GithubStorageDriver,
-  S3StorageDriver,
-  WebdavStorageDriver,
-} from './drivers';
+import { getDriverDefinition } from './drivers/registry';
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import {
   listProfilesFull,
@@ -19,22 +14,12 @@ const profileCached = new Map<string, StorageDriverInterface>();
 const legacyPublicCached = new Map<StorageDriverType, StorageDriverInterface>();
 const legacyPrivateCached = new Map<StorageDriverType, StorageDriverInterface>();
 
-/** 按驱动类型 + 配置创建驱动实例 */
+/** 按驱动类型 + 配置创建驱动实例（具体构造器来自驱动注册表） */
 export function createDriverInstance(
   driverType: StorageDriverType,
   config: ProfileConfig | Record<string, never> = {},
 ): StorageDriverInterface {
-  switch (driverType) {
-    case StorageDriverType.GITHUB:
-      return new GithubStorageDriver(config as never);
-    case StorageDriverType.S3:
-      return new S3StorageDriver(config as never);
-    case StorageDriverType.WEBDAV:
-      return new WebdavStorageDriver(config as never);
-    case StorageDriverType.LOCAL:
-    default:
-      return new LocalStorageDriver(config as never);
-  }
+  return getDriverDefinition(driverType).create(config as Record<string, unknown>);
 }
 
 /**
@@ -89,21 +74,13 @@ async function legacyPrivateDriver(): Promise<StorageDriverInterface> {
   return instance;
 }
 
+/** 从旧版设置里取出该驱动的配置子对象（键名由驱动的 legacySettingsKey 声明） */
 function pickConfig(
   driver: StorageDriverType,
   settings: Awaited<ReturnType<typeof getStorageSettings>>,
 ): ProfileConfig {
-  switch (driver) {
-    case StorageDriverType.GITHUB:
-      return { ...settings.github };
-    case StorageDriverType.S3:
-      return { ...settings.s3 };
-    case StorageDriverType.WEBDAV:
-      return { ...settings.webdav };
-    case StorageDriverType.LOCAL:
-    default:
-      return { ...settings.local };
-  }
+  const key = getDriverDefinition(driver).legacySettingsKey;
+  return key ? ({ ...settings[key] } as ProfileConfig) : {};
 }
 
 /** 兼容旧代码：公开存储（文章/相册图片上传）。等价于 getStorageDriver(UPLOAD) */
