@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
+import { AppError } from '@/lib/api/server';
 
 /**
  * 无密码账号设置密码 API
@@ -41,7 +42,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ success: true });
   } catch (e) {
-    const message = e instanceof Error ? e.message : '设置失败';
-    return NextResponse.json({ error: message }, { status: 400 });
+    return AppError.badRequest('设置失败', { cause: e }).toResponse();
   }
 }

@@ -41,7 +41,7 @@ describe('defineRoute · 鉴权', () => {
     const route = defineRoute({ auth: 'admin', handler });
     const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'Not Found' });
+    expect(await res.json()).toEqual({ error: 'Not Found', code: 'NOT_FOUND' });
     expect(handler).not.toHaveBeenCalled();
   });
 
@@ -58,7 +58,7 @@ describe('defineRoute · 鉴权', () => {
     const route = defineRoute({ auth: 'session', handler: async () => ({ ok: true }) });
     const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: '未登录' });
+    expect(await res.json()).toEqual({ error: '未登录', code: 'UNAUTHORIZED' });
   });
 });
 
@@ -175,8 +175,47 @@ describe('defineRoute · 响应与错误', () => {
     expect(JSON.stringify(body)).not.toContain('SECRET_DATABASE_PASSWORD');
   });
 
-  it('routeError 生成统一错误体', () => {
+  it('routeError 生成统一错误体（含 code）', async () => {
     const res = routeError('自定义错误', 409, { field: ['冲突'] });
     expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('CONFLICT');
+  });
+
+  it('handler 抛 AppError 时按 code/status 透传', async () => {
+    const { AppError } = await import('./app-error');
+    const route = defineRoute({
+      handler: async () => {
+        throw AppError.conflict('文章已存在');
+      },
+    });
+    const res = await route(makeRequest(), EMPTY_CTX);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: '文章已存在', code: 'CONFLICT' });
+  });
+
+  it('handler 抛带 fieldErrors 的 AppError 时透传字段错误', async () => {
+    const { AppError } = await import('./app-error');
+    const route = defineRoute({
+      handler: async () => {
+        throw AppError.validation({ title: ['必填'] });
+      },
+    });
+    const res = await route(makeRequest(), EMPTY_CTX);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: '参数校验失败',
+      code: 'VALIDATION_FAILED',
+      fieldErrors: { title: ['必填'] },
+    });
+  });
+
+  it('校验失败响应带 VALIDATION_FAILED code', async () => {
+    const route = defineRoute({
+      query: z.object({ page: z.coerce.number().int().positive() }),
+      handler: async () => ({ ok: true }),
+    });
+    const res = await route(makeRequest('http://localhost/api/test?page=abc'), EMPTY_CTX);
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('VALIDATION_FAILED');
   });
 });

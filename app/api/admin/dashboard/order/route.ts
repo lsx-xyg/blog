@@ -11,6 +11,7 @@ import {
   normalizeCardOrder,
   normalizeQuickOrder,
 } from '@/lib/admin/shared';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
     });
   } catch (error) {
     console.error('读取顺序失败：', error);
-    return NextResponse.json({ error: '读取顺序失败', detail: String(error) }, { status: 500 });
+    return AppError.internal('读取顺序失败', error).toResponse();
   }
 }
 
@@ -54,6 +55,6 @@ export async function PUT(req: Request) {
     return NextResponse.json({ ok: true, scope, order });
   } catch (error) {
     console.error('保存顺序失败：', error);
-    return NextResponse.json({ error: '保存顺序失败', detail: String(error) }, { status: 500 });
+    return AppError.internal('保存顺序失败', error).toResponse();
   }
 }

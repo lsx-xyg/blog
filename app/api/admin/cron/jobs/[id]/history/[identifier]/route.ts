@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { getJobHistoryDetail } from '@/lib/cron/server';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,6 @@ export async function GET(
     return NextResponse.json({ executionDetails: detail });
   } catch (error) {
     console.error('获取执行详情失败：', error);
-    return NextResponse.json({ error: '获取执行详情失败', detail: String(error) }, { status: 500 });
+    return AppError.internal('获取执行详情失败', error).toResponse();
   }
 }

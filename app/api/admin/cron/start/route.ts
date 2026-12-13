@@ -10,6 +10,7 @@ import { getDeployPlatform } from '@/lib/settings/server';
 import { getCronSettings, getSiteSettings } from '@/lib/settings/server';
 import { CronDeployPlatform } from '@/lib/types/settings';
 import { getPresetKeyFromTitle, getSystemJobPreset } from '@/lib/cron/shared';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,10 +92,7 @@ export async function POST(req: Request) {
       });
     } catch (error) {
       console.error('启动系统定时任务失败：', error);
-      return NextResponse.json(
-        { error: '启动定时任务失败', detail: String(error) },
-        { status: 500 },
-      );
+      return AppError.internal('启动定时任务失败', error).toResponse();
     }
   } else {
     // SERVER 模式：node-cron 在 instrumentation.ts 中启动

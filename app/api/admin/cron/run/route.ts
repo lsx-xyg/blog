@@ -10,6 +10,7 @@ import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { publishScheduledPosts } from '@/lib/posts/server';
 import { createBackup } from '@/lib/backup/server';
 import { BackupTrigger } from '@/lib/types/backup';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,9 +50,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error('手动触发系统任务失败：', error);
-    return NextResponse.json(
-      { error: '手动触发系统任务失败', detail: String(error) },
-      { status: 500 },
-    );
+    return AppError.internal('手动触发系统任务失败', error).toResponse();
   }
 }

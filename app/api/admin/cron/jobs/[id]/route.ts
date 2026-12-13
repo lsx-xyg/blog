@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { getCronJob, updateCronJob, deleteCronJob } from '@/lib/cron/server';
 import type { CronJobConfig } from '@/lib/types/cron';
+import { AppError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,10 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ job });
   } catch (error) {
     console.error('获取定时任务详情失败：', error);
-    return NextResponse.json(
-      { error: '获取定时任务详情失败', detail: String(error) },
-      { status: 500 },
-    );
+    return AppError.internal('获取定时任务详情失败', error).toResponse();
   }
 }
 
@@ -48,7 +46,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('更新定时任务失败：', error);
-    return NextResponse.json({ error: '更新定时任务失败', detail: String(error) }, { status: 500 });
+    return AppError.internal('更新定时任务失败', error).toResponse();
   }
 }
 
@@ -67,6 +65,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('删除定时任务失败：', error);
-    return NextResponse.json({ error: '删除定时任务失败', detail: String(error) }, { status: 500 });
+    return AppError.internal('删除定时任务失败', error).toResponse();
   }
 }
