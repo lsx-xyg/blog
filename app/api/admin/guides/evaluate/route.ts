@@ -11,6 +11,7 @@ import {
   type GuideConditionContext,
 } from '@/lib/guides/shared';
 import { normalizeTargetCondition } from '@/lib/types/guides';
+import { apiError } from '@/lib/admin/server';
 
 /**
  * 引导条件服务端精筛 API
@@ -26,7 +27,7 @@ import { normalizeTargetCondition } from '@/lib/types/guides';
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   let body: {
@@ -38,17 +39,17 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求格式错误' }, { status: 400 });
+    return apiError('请求格式错误', 400);
   }
 
   const guideKey = body.guideKey;
   if (typeof guideKey !== 'string' || !guideKey.trim()) {
-    return NextResponse.json({ error: 'guideKey 必填' }, { status: 400 });
+    return apiError('guideKey 必填', 400);
   }
 
   const [guide] = await db.select().from(guiders).where(eq(guiders.guideKey, guideKey.trim()));
   if (!guide) {
-    return NextResponse.json({ error: '引导不存在' }, { status: 404 });
+    return apiError('引导不存在', 404);
   }
 
   const tc = normalizeTargetCondition(guide.targetCondition as never);

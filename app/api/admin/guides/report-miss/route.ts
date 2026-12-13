@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/auth/server';
-import { isAdminUser } from '@/lib/shared';
 import { db } from '@/db';
 import { guideStepEvents } from '@/db/schema';
+import { requireAdmin, apiError } from '@/lib/admin/server';
 
 /**
  * 引导步骤定位失败上报 API（guide_step_events 表，#29 失效监控）
@@ -15,10 +13,8 @@ import { guideStepEvents } from '@/db/schema';
  */
 
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   let body: {
     guideKey?: unknown;
@@ -30,20 +26,20 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求格式错误' }, { status: 400 });
+    return apiError('请求格式错误', 400);
   }
 
   const guideKey = body.guideKey;
   const stepId = body.stepId;
   const selector = body.selector;
   if (typeof guideKey !== 'string' || !guideKey.trim()) {
-    return NextResponse.json({ error: 'guideKey 必填' }, { status: 400 });
+    return apiError('guideKey 必填', 400);
   }
   if (typeof stepId !== 'string' || !stepId.trim()) {
-    return NextResponse.json({ error: 'stepId 必填' }, { status: 400 });
+    return apiError('stepId 必填', 400);
   }
   if (typeof selector !== 'string' || !selector.trim()) {
-    return NextResponse.json({ error: 'selector 必填' }, { status: 400 });
+    return apiError('selector 必填', 400);
   }
 
   const source =
