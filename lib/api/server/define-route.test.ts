@@ -18,6 +18,9 @@ function makeRequest(url = 'http://localhost/api/test', init?: RequestInit): Req
   return new Request(url, init);
 }
 
+/** 模拟 Next 传入的路由 context（Next 调用 handler 时总会传） */
+const EMPTY_CTX = { params: Promise.resolve({}) };
+
 describe('defineRoute · 鉴权', () => {
   beforeEach(() => {
     mockState.adminSession = null;
@@ -27,7 +30,7 @@ describe('defineRoute · 鉴权', () => {
   it('public：无需会话即可执行', async () => {
     const handler = vi.fn(async () => ({ ok: true }));
     const route = defineRoute({ auth: 'public', handler });
-    const res = await route(makeRequest());
+    const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     expect(handler).toHaveBeenCalledOnce();
@@ -36,7 +39,7 @@ describe('defineRoute · 鉴权', () => {
   it('admin：未授权返回 404 伪装，handler 不执行', async () => {
     const handler = vi.fn(async () => ({ ok: true }));
     const route = defineRoute({ auth: 'admin', handler });
-    const res = await route(makeRequest());
+    const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Not Found' });
     expect(handler).not.toHaveBeenCalled();
@@ -46,14 +49,14 @@ describe('defineRoute · 鉴权', () => {
     mockState.adminSession = { user: { id: 'u1', isAdmin: true } };
     const handler = vi.fn(async ({ session }) => ({ userId: session?.user?.id }));
     const route = defineRoute({ auth: 'admin', handler });
-    const res = await route(makeRequest());
+    const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ userId: 'u1' });
   });
 
   it('session：未登录返回 401', async () => {
     const route = defineRoute({ auth: 'session', handler: async () => ({ ok: true }) });
-    const res = await route(makeRequest());
+    const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: '未登录' });
   });
@@ -70,7 +73,7 @@ describe('defineRoute · 入参校验', () => {
       query: z.object({ page: z.coerce.number().int().positive(), q: z.string().optional() }),
       handler: async ({ query }) => ({ page: query.page, q: query.q ?? null }),
     });
-    const res = await route(makeRequest('http://localhost/api/test?page=3&q=hello'));
+    const res = await route(makeRequest('http://localhost/api/test?page=3&q=hello'), EMPTY_CTX);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ page: 3, q: 'hello' });
   });
@@ -80,7 +83,7 @@ describe('defineRoute · 入参校验', () => {
       query: z.object({ page: z.coerce.number().int().positive() }),
       handler: async () => ({ ok: true }),
     });
-    const res = await route(makeRequest('http://localhost/api/test?page=abc'));
+    const res = await route(makeRequest('http://localhost/api/test?page=abc'), EMPTY_CTX);
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toBe('查询参数无效');
@@ -98,6 +101,7 @@ describe('defineRoute · 入参校验', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name: 'Tom', age: '20' }),
       }),
+      EMPTY_CTX,
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ name: 'Tom', age: 20 });
@@ -113,6 +117,7 @@ describe('defineRoute · 入参校验', () => {
         method: 'POST',
         body: 'not-json',
       }),
+      EMPTY_CTX,
     );
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('请求体不是合法 JSON');
@@ -129,6 +134,7 @@ describe('defineRoute · 入参校验', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name: '' }),
       }),
+      EMPTY_CTX,
     );
     expect(res.status).toBe(400);
     expect((await res.json()).fieldErrors).toHaveProperty('name');
@@ -150,7 +156,7 @@ describe('defineRoute · 响应与错误', () => {
     const route = defineRoute({
       handler: async () => new Response('redirected', { status: 302, headers: { location: '/x' } }),
     });
-    const res = await route(makeRequest());
+    const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(302);
     expect(await res.text()).toBe('redirected');
     expect(res.headers.get('location')).toBe('/x');
@@ -162,7 +168,7 @@ describe('defineRoute · 响应与错误', () => {
         throw new Error('SECRET_DATABASE_PASSWORD leaked');
       },
     });
-    const res = await route(makeRequest());
+    const res = await route(makeRequest(), EMPTY_CTX);
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.error).toBe('服务器内部错误');

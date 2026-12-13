@@ -65,10 +65,19 @@ export function routeError(
   return NextResponse.json(fieldErrors ? { error, fieldErrors } : { error }, { status });
 }
 
-/** Next.js 路由处理器签名（兼容 App Router 的 GET/POST 等导出） */
+/**
+ * Next.js 路由处理器签名（兼容 App Router 的 GET/POST 等导出）。
+ *
+ * 注意：第二个参数必须保持「非可选」且 params 也非可选。Next15 的路由类型校验
+ * （build 时生成到 .next/types/app/**\/route.ts）用
+ * `type RouteContext = { params: Promise<SegmentParams> }` 做 `Diff` 约束检查，
+ * 一旦写成 `context?` 或 `params?`，推断类型会带上 `| undefined`，
+ * 导致 `next build` 报 `Route ... has an invalid "GET" export`。
+ * 运行时的可选兼容由下方实现里的默认参数提供，不影响此处的声明签名。
+ */
 type RouteHandler = (
   request: Request,
-  context?: { params?: Promise<Record<string, string | string[]>> },
+  context: { params: Promise<Record<string, string | string[]>> },
 ) => Promise<Response>;
 
 function parseSearchParams(searchParams: URLSearchParams): Record<string, unknown> {
@@ -99,7 +108,7 @@ export function defineRoute<
     handler,
   } = options;
 
-  return async (request, context) => {
+  return async (request, context = { params: Promise.resolve({}) }) => {
     // 1) 鉴权
     let session: Awaited<ReturnType<typeof requireAdmin>> = null;
     if (authLevel === 'admin') {
