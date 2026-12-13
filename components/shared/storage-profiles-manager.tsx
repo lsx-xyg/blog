@@ -36,66 +36,7 @@ type Draft = {
   config: Record<string, string | boolean>;
 };
 
-/** 各驱动的字段定义 */
-type FieldDef = {
-  key: string;
-  label: string;
-  secret?: boolean;
-  placeholder?: string;
-  select?: Array<{ value: string; label: string }>;
-  hint?: string;
-};
-
-const DRIVER_FIELDS: Record<string, FieldDef[]> = {
-  [StorageDriverType.GITHUB]: [
-    { key: 'owner', label: 'Owner', placeholder: '用户名/组织' },
-    { key: 'repo', label: 'Repository', placeholder: '仓库名' },
-    { key: 'branch', label: 'Branch', placeholder: 'main' },
-    {
-      key: 'cdnBase',
-      label: 'CDN 前缀（cdnBase）',
-      placeholder: 'https://raw.githubusercontent.com',
-    },
-    {
-      key: 'urlStyle',
-      label: 'URL 拼接方式',
-      select: [
-        { value: 'path', label: '普通路径（/{branch}/xxx）' },
-        { value: 'at', label: 'jsDelivr 风格（@{branch}/xxx）' },
-      ],
-    },
-    { key: 'directory', label: '仓库内子目录（可选）', placeholder: 'assets' },
-    { key: 'token', label: 'Token', secret: true, hint: '留空保持当前值；清空后保存可移除' },
-  ],
-  [StorageDriverType.S3]: [
-    {
-      key: 'endpoint',
-      label: 'Endpoint',
-      placeholder: 'https://<account_id>.r2.cloudflarestorage.com',
-    },
-    { key: 'bucket', label: 'Bucket', placeholder: 'bucket 名称' },
-    { key: 'region', label: 'Region', placeholder: 'auto' },
-    {
-      key: 'publicBase',
-      label: '公开访问域名（publicBase）',
-      placeholder: 'https://img.example.com',
-      hint: 'R2 绑定自定义域名或 r2.dev 域名；备份等私有档案可不填',
-    },
-    { key: 'directory', label: 'Bucket 内子目录（可选）', placeholder: 'assets' },
-    { key: 'accessKey', label: 'Access Key ID', secret: true },
-    { key: 'secretKey', label: 'Secret Access Key', secret: true },
-  ],
-  [StorageDriverType.WEBDAV]: [
-    { key: 'url', label: '服务地址', placeholder: 'https://dav.jianguoyun.com/dav/' },
-    { key: 'username', label: '用户名' },
-    { key: 'password', label: '密码', secret: true },
-    { key: 'directory', label: '服务内子目录（可选）', placeholder: 'backups' },
-  ],
-  [StorageDriverType.LOCAL]: [
-    { key: 'uploadDir', label: '上传根目录', placeholder: 'public/uploads' },
-    { key: 'directory', label: '根目录内子目录（可选）', placeholder: 'assets' },
-  ],
-};
+/** 各驱动的字段定义由驱动注册表提供（lib/storage/shared/drivers.ts），这里不再重复维护 */
 
 /** 通道的中文标签（bindings 对象键用） */
 const CHANNEL_KEYS = Object.values(StorageChannel) as StorageChannel[];
@@ -273,7 +214,7 @@ export function StorageProfilesManager() {
     );
   }
 
-  const driverLabel = (d: string) => STORAGE_DRIVER_META[d]?.label ?? d;
+  const driverLabel = (d: StorageDriverType) => STORAGE_DRIVER_META[d].label;
 
   return (
     <div className="space-y-8">
@@ -394,12 +335,12 @@ export function StorageProfilesManager() {
               >
                 {STORAGE_DRIVER_VALUES.map((d) => (
                   <option key={d} value={d}>
-                    {driverLabel(d)}（{STORAGE_DRIVER_META[d]?.description ?? ''}）
+                    {driverLabel(d)}（{STORAGE_DRIVER_META[d].description}）
                   </option>
                 ))}
               </select>
             </div>
-            {(DRIVER_FIELDS[draft.driver] ?? []).map((f) => {
+            {STORAGE_DRIVER_META[draft.driver].fields.map((f) => {
               const value = draft.config[f.key];
               const isSecret = !!f.secret;
               const secretConfigured = isSecret && typeof value === 'boolean' ? value : undefined;
@@ -491,7 +432,7 @@ export function StorageProfilesManager() {
             {CHANNEL_KEYS.map((channel) => {
               const meta = STORAGE_CHANNEL_META[channel];
               const usable = profiles.filter((p) => {
-                const visibility = STORAGE_DRIVER_META[p.driver]?.visibility ?? [];
+                const visibility = STORAGE_DRIVER_META[p.driver].visibility;
                 if (!visibility.includes(meta.visibility)) return false;
                 // 公开通道还要求档案真的有公开地址（S3/R2 需先配 publicBase），
                 // 和服务端绑定校验保持一致，避免选了才报错
