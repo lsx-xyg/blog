@@ -11,6 +11,8 @@ import { validateVideoUpload } from '@/lib/videos/server/validate';
 import { isValidVideoStatus } from '@/lib/videos/shared/video';
 import { VideoStatus } from '@/lib/types/video';
 import { StorageDriverType } from '@/lib/types/storage';
+import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
+import { ErrorCode } from '@/lib/api/server/app-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,10 +28,8 @@ function parseNum(value: FormDataEntryValue | null): number | null {
  * GET /api/admin/videos?status=PUBLISHED&search=xxx&page=1&pageSize=12
  */
 export async function GET(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get('status');
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return apiError('未授权', 401);
   }
 
   const contentType = request.headers.get('content-type') ?? '';
@@ -84,23 +84,20 @@ export async function POST(request: Request) {
     if (contentType.includes('multipart/form-data')) {
       // 服务端兜底：multipart 只允许 LOCAL（其他驱动必须走预签名，避免 Vercel body 限制/大文件入库）
       if (driver.name !== 'local') {
-        return NextResponse.json(
-          { error: `当前存储驱动（${driver.name}）不支持 multipart 上传视频，请使用直传` },
-          { status: 400 },
-        );
+        return apiError(`当前存储驱动（${driver.name}）不支持 multipart 上传视频，请使用直传`, 400);
       }
 
       const formData = await request.formData();
       const file = formData.get('file');
       if (!file || !(file instanceof File)) {
-        return NextResponse.json({ error: '未找到上传文件' }, { status: 400 });
+        return apiError('未找到上传文件', 400);
       }
 
       const maxSizeMb = await getConfig('video.maxSizeMb');
       const maxSizeBytes = (maxSizeMb ?? DEFAULT_MAX_VIDEO_SIZE / 1024 / 1024) * 1024 * 1024;
       const check = validateVideoUpload({ mimeType: file.type, size: file.size, maxSizeBytes });
       if (!check.ok) {
-        return NextResponse.json({ error: check.error }, { status: 400 });
+        return apiError(check.error, 400);
       }
 
       const buffer = Buffer.from(await file.arrayBuffer());
@@ -140,14 +137,14 @@ export async function POST(request: Request) {
     } | null;
 
     if (!body?.key || !body?.mimeType) {
-      return NextResponse.json({ error: '缺少存储键或 MIME 类型' }, { status: 400 });
+      return apiError('缺少存储键或 MIME 类型', 400);
     }
 
     const maxSizeMb = await getConfig('video.maxSizeMb');
     const maxSizeBytes = (maxSizeMb ?? DEFAULT_MAX_VIDEO_SIZE / 1024 / 1024) * 1024 * 1024;
     const check = validateVideoUpload({ mimeType: body.mimeType, size: body.size, maxSizeBytes });
     if (!check.ok) {
-      return NextResponse.json({ error: check.error }, { status: 400 });
+      return apiError(check.error, 400);
     }
 
     // 直链：回调显式给 url（公开 bucket）→ 否则尝试 getUrl，无 publicBase 时为空串
@@ -176,10 +173,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json(record, { status: 201 });
   } catch (error) {
-    console.error('视频上传失败：', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : '上传失败' },
-      { status: 500 },
-    );
+    return apiErrorFrom(error, '上传失败', '视频上传失败：', {
+      // 存储驱动异常（档案未配置 / 凭证缺失）属于可修正的配置问题，不是 5xx
+      message: error instanceof Error ? error.message : undefined,
+      code: ErrorCode.BAD_REQUEST,
+    });
   }
 }
