@@ -11,32 +11,18 @@
 
 import { NextResponse } from 'next/server';
 import { createBackup } from '@/lib/backup/server';
-import { getCronSettings } from '@/lib/settings/server';
+import { verifyCronRequest } from '@/lib/cron/server';
 import { BackupTrigger } from '@/lib/types/backup';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    // 获取 CRON_SECRET（动态配置：环境变量 > DB > 默认值）
-    const cronSettings = await getCronSettings();
-    const cronSecret = cronSettings.secret;
-
-    // 未配置 CRON_SECRET 时拒绝所有请求
-    if (!cronSecret) {
-      console.warn('[cron/backup] CRON_SECRET 未配置，拒绝请求');
-      return NextResponse.json({ error: 'CRON_SECRET 未配置' }, { status: 403 });
-    }
-
-    // 验证请求密钥
-    const url = new URL(request.url);
-    const headerSecret = request.headers.get('x-cron-secret');
-    const querySecret = url.searchParams.get('secret');
-    const providedSecret = headerSecret || querySecret;
-
-    if (!providedSecret || providedSecret !== cronSecret) {
-      console.warn('[cron/backup] 密钥验证失败');
-      return NextResponse.json({ error: '密钥验证失败' }, { status: 401 });
+    // 统一鉴权：header 或 query，恒定时间比较
+    const auth = await verifyCronRequest(request);
+    if (!auth.ok) {
+      console.warn(`[cron/backup] ${auth.error}`);
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
 
     // 执行自动备份

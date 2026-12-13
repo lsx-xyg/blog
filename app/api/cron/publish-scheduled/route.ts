@@ -20,28 +20,16 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { publishScheduledPosts } from '@/lib/posts/server';
-import { getCronSettings } from '@/lib/settings/server';
+import { verifyCronRequest } from '@/lib/cron/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
 
 export const dynamic = 'force-dynamic';
 
-/** 校验 CRON_SECRET（支持环境变量和 DB 动态配置） */
-async function verifyCronSecret(req: Request): Promise<boolean> {
-  const { secret: cronSecret } = await getCronSettings();
-  if (!cronSecret) {
-    // 未配置 CRON_SECRET 时，拒绝所有请求（防止未授权访问）
-    return false;
-  }
-
-  // 从请求头或 query 参数中获取 secret
-  const headerSecret = req.headers.get('X-Cron-Secret');
-  return headerSecret === cronSecret;
-}
-
 export async function GET(req: Request) {
-  // 鉴权
-  if (!(await verifyCronSecret(req))) {
-    return NextResponse.json({ error: '未授权：CRON_SECRET 校验失败' }, { status: 403 });
+  // 鉴权：统一走共用模块（header 或 query，恒定时间比较）
+  const auth = await verifyCronRequest(req);
+  if (!auth.ok) {
+    return NextResponse.json({ error: `未授权：${auth.error}` }, { status: auth.status });
   }
 
   try {
