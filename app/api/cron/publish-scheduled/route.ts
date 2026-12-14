@@ -22,7 +22,7 @@ import { after } from 'next/server';
 import { publishScheduledPosts } from '@/lib/posts/server';
 import { verifyCronRequest } from '@/lib/cron/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
-import { AppError } from '@/lib/api/server';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   // 鉴权：统一走共用模块（header 或 query，恒定时间比较）
   const auth = await verifyCronRequest(req);
   if (!auth.ok) {
-    return NextResponse.json({ error: `未授权：${auth.error}` }, { status: auth.status });
+    return apiError(auth.error, auth.status);
   }
 
   try {
@@ -55,7 +55,6 @@ export async function GET(req: Request) {
     });
   } catch (error) {
     // 原始异常仅记入服务端日志，不回传客户端（防信息泄漏）
-    console.error('定时发布扫描失败：', error);
-    return AppError.internal('定时发布扫描失败', error).toResponse();
+    return apiErrorFrom(error, '定时发布扫描失败', '定时发布扫描失败：');
   }
 }

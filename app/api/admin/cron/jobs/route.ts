@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { listCronJobs, createCronJob } from '@/lib/cron/server';
 import type { CronJobConfig } from '@/lib/types/cron';
-import { AppError } from '@/lib/api/server';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +18,7 @@ export async function GET(req: Request) {
     const jobs = await listCronJobs();
     return NextResponse.json({ jobs });
   } catch (error) {
-    console.error('获取定时任务列表失败：', error);
-    return AppError.internal('获取定时任务列表失败', error).toResponse();
+    return apiErrorFrom(error, '获取定时任务列表失败', '获取定时任务列表失败：');
   }
 }
 
@@ -30,13 +29,12 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as { job: CronJobConfig };
     if (!body.job?.url) {
-      return NextResponse.json({ error: '任务 URL 是必填项' }, { status: 400 });
+      return apiError('任务 URL 是必填项', 400);
     }
 
     const jobId = await createCronJob(body.job);
     return NextResponse.json({ success: true, jobId });
   } catch (error) {
-    console.error('创建定时任务失败：', error);
-    return AppError.internal('创建定时任务失败', error).toResponse();
+    return apiErrorFrom(error, '创建定时任务失败', '创建定时任务失败：');
   }
 }

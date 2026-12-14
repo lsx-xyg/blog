@@ -9,7 +9,7 @@ import { findSystemJob, updateCronJob } from '@/lib/cron/server';
 import { getDeployPlatform } from '@/lib/settings/server';
 import { CronDeployPlatform } from '@/lib/types/settings';
 import { getSystemJobPreset } from '@/lib/cron/shared';
-import { AppError } from '@/lib/api/server';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const presetKey = body.key || 'publish_scheduled';
   const preset = getSystemJobPreset(presetKey);
   if (!preset) {
-    return NextResponse.json({ error: `未知的系统定时任务预设: ${presetKey}` }, { status: 400 });
+    return apiError('未知的系统定时任务预设', 400);
   }
 
   const platform = await getDeployPlatform();
@@ -46,8 +46,7 @@ export async function POST(req: Request) {
         jobId: job.jobId,
       });
     } catch (error) {
-      console.error('停止系统定时任务失败：', error);
-      return AppError.internal('停止定时任务失败', error).toResponse();
+      return apiErrorFrom(error, '停止定时任务失败', '停止系统定时任务失败：');
     }
   } else {
     return NextResponse.json({
