@@ -27,7 +27,8 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 /** 统一错误响应体 */
 export interface ErrorBody {
   error: string;
-  code: ErrorCode;
+  /** 稳定错误码；绝大多数为 ErrorCode 枚举，少数接口带业务码（如 NO_PASSWORD） */
+  code: ErrorCode | (string & {});
   fieldErrors?: Record<string, string[]>;
 }
 
@@ -39,11 +40,17 @@ export interface AppErrorOptions {
 }
 
 export class AppError extends Error {
-  readonly code: ErrorCode;
+  /** 错误码是稳定契约；默认取 ErrorCode 枚举，少数接口可带「业务码」（如 NO_PASSWORD 需前端分支） */
+  readonly code: ErrorCode | (string & {});
   readonly status: number;
   readonly fieldErrors?: Record<string, string[]>;
 
-  constructor(code: ErrorCode, status: number, message: string, options: AppErrorOptions = {}) {
+  constructor(
+    code: ErrorCode | (string & {}),
+    status: number,
+    message: string,
+    options: AppErrorOptions = {},
+  ) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'AppError';
     this.code = code;
@@ -99,6 +106,14 @@ export class AppError extends Error {
    */
   static internal(message = '服务器内部错误', cause?: unknown): AppError {
     return new AppError(ErrorCode.INTERNAL, 500, message, { cause });
+  }
+
+  /**
+   * 带自定义业务码的错误（需前端按 code 分支的场景，如 NO_PASSWORD）。
+   * 仅在确实需要前端识别时使用，普通错误请用上面的语义化工厂。
+   */
+  static withCode(code: string, status: number, message: string): AppError {
+    return new AppError(code, status, message);
   }
 }
 

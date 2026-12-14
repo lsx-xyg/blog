@@ -100,3 +100,24 @@ describe('errorResponse 兼容层', () => {
     });
   });
 });
+
+describe('AppError.withCode（业务码，如 NO_PASSWORD）', () => {
+  it('保留自定义 code 与 status，响应体原样输出', async () => {
+    const res = AppError.withCode(
+      'NO_PASSWORD',
+      403,
+      '当前账号未设置密码，请先在「账号设置」中设置密码',
+    ).toResponse();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: '当前账号未设置密码，请先在「账号设置」中设置密码',
+      code: 'NO_PASSWORD',
+    });
+  });
+
+  it('仍是 AppError 实例，可被 apiErrorFrom 透传', () => {
+    const err = AppError.withCode('NO_PASSWORD', 403, 'x');
+    expect(err).toBeInstanceOf(AppError);
+    expect(err.code).toBe('NO_PASSWORD');
+  });
+});

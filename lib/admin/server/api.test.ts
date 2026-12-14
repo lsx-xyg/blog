@@ -1,12 +1,14 @@
 /**
- * 后台 API 公共壳测试
+ * 后台鉴权守卫测试
  *
- * 锁住两件事：
- * 1. status → code 的映射（前端据此分支，不能被随意改动）
- * 2. 5xx 响应绝不携带原始异常信息（防 SQL / 路径 / 凭证片段外泄）
+ * 未登录 / 非管理员一律 404 伪装（SPEC §6），与 `defineRoute` 的
+ * `auth: 'admin'` 同形态：`{ error: 'Not Found', code: 'NOT_FOUND' }`。
+ *
+ * apiError / apiErrorFrom 已上提到 `lib/api/server/api-error`，测试见
+ * `lib/api/server/api-error.test.ts`。
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppError, ErrorCode } from '@/lib/api/server/app-error';
+import { describe, expect, it, vi } from 'vitest';
+import { ErrorCode } from '@/lib/api/server/app-error';
 
 const sessionMock = vi.hoisted(() => ({ getSession: vi.fn() }));
 const adminMock = vi.hoisted(() => ({ isAdminUser: vi.fn() }));
@@ -15,78 +17,11 @@ vi.mock('@/lib/auth/server', () => ({ auth: { api: { getSession: sessionMock.get
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@/lib/shared', () => ({ isAdminUser: adminMock.isAdminUser }));
 
-import { apiError, apiErrorFrom, requireAdmin } from './api';
+import { requireAdmin } from './api';
 
 async function body(res: Response) {
   return (await res.json()) as { error: string; code: string };
 }
-
-describe('apiError', () => {
-  it.each([
-    [400, ErrorCode.BAD_REQUEST],
-    [401, ErrorCode.UNAUTHORIZED],
-    [403, ErrorCode.FORBIDDEN],
-    [404, ErrorCode.NOT_FOUND],
-    [409, ErrorCode.CONFLICT],
-    [422, ErrorCode.VALIDATION_FAILED],
-    [500, ErrorCode.INTERNAL],
-    [502, ErrorCode.INTERNAL],
-  ])('status %i → code %s', async (status, code) => {
-    const res = apiError('出错了', status);
-    expect(res.status).toBe(status);
-    expect(await body(res)).toEqual({ error: '出错了', code });
-  });
-
-  it('未知 4xx 归一到 BAD_REQUEST，而不是给出空 code', async () => {
-    expect((await body(apiError('怪状态', 418))).code).toBe(ErrorCode.BAD_REQUEST);
-  });
-
-  it('保留既有 error 字段（前端全部读这个字段）', async () => {
-    expect((await body(apiError('媒体不存在', 404))).error).toBe('媒体不存在');
-  });
-});
-
-describe('apiErrorFrom', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  it('AppError 按自身 code/status 透传，不再包一层 500', async () => {
-    const res = apiErrorFrom(AppError.notFound('媒体不存在'), '删除失败');
-    expect(res.status).toBe(404);
-    expect(await body(res)).toMatchObject({ error: '媒体不存在', code: ErrorCode.NOT_FOUND });
-  });
-
-  it('未知异常统一 500 + 固定文案，原始信息不进响应体', async () => {
-    const res = apiErrorFrom(
-      new Error('insert into users ... password=hunter2'),
-      '删除失败',
-      '删除媒体失败：',
-    );
-    expect(res.status).toBe(500);
-    const json = await body(res);
-    expect(json.error).toBe('删除失败');
-    expect(json.code).toBe(ErrorCode.INTERNAL);
-    expect(JSON.stringify(json)).not.toContain('hunter2');
-    expect(JSON.stringify(json)).not.toContain('insert into');
-  });
-
-  it('原始异常只进服务端日志', () => {
-    const err = new Error('boom');
-    apiErrorFrom(err, '删除失败', '删除媒体失败：');
-    expect(console.error).toHaveBeenCalledWith('删除媒体失败：', err);
-  });
-
-  it.each([
-    'connect ECONNREFUSED 10.0.0.5:5432',
-    'S3 endpoint=https://xxx.r2.cloudflarestorage.com bucket=blog',
-    'password=hunter2',
-  ])('任何异常文案都不会随着 500 返回：%s', async (leaky) => {
-    const json = await body(apiErrorFrom(new Error(leaky), '操作失败'));
-    expect(json.error).toBe('操作失败');
-    expect(JSON.stringify(json)).not.toContain(leaky);
-  });
-});
 
 describe('requireAdmin', () => {
   it('未登录返回 404 伪装（不再用 401 暴露后台接口存在）', async () => {
