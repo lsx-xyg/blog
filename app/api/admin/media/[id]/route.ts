@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
 import { apiError, apiErrorFrom } from '@/lib/admin/server';
@@ -17,7 +17,7 @@ import { MediaType } from '@/lib/types/media';
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return apiError('未授权', 401);
+    return adminDenied();
   }
 
   const { id } = await params;
@@ -51,7 +51,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return apiError('未授权', 401);
+    return adminDenied();
   }
 
   const { id } = await params;

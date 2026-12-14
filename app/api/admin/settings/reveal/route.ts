@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { verifyPassword } from 'better-auth/crypto';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
 import { getSetting } from '@/lib/settings/server';
 import { logSecretReveal } from '@/lib/settings/server/reveal-audit';
@@ -43,7 +43,7 @@ const SECRET_KEYS: Record<string, string> = {
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return adminDenied();
   }
 
   let body: { key?: unknown; password?: unknown };

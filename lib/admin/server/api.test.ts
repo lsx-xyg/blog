@@ -117,18 +117,22 @@ describe('apiErrorFrom', () => {
 });
 
 describe('requireAdmin', () => {
-  it('未登录返回 401 且带 UNAUTHORIZED', async () => {
+  it('未登录返回 404 伪装（不再用 401 暴露后台接口存在）', async () => {
     sessionMock.getSession.mockResolvedValue(null);
     const res = await requireAdmin();
-    expect(res?.status).toBe(401);
-    expect((await body(res as Response)).code).toBe(ErrorCode.UNAUTHORIZED);
+    expect(res?.status).toBe(404);
+    expect(await body(res as Response)).toEqual({
+      error: 'Not Found',
+      code: ErrorCode.NOT_FOUND,
+    });
   });
 
-  it('非管理员同样按 401 处理（不暴露"已登录但无权限"）', async () => {
+  it('非管理员同样按 404 处理（不区分"未登录"与"已登录但无权限"）', async () => {
     sessionMock.getSession.mockResolvedValue({ user: { id: 'u1' } });
     adminMock.isAdminUser.mockReturnValue(false);
     const res = await requireAdmin();
-    expect(res?.status).toBe(401);
+    expect(res?.status).toBe(404);
+    expect((await body(res as Response)).code).toBe(ErrorCode.NOT_FOUND);
   });
 
   it('管理员放行返回 null', async () => {
