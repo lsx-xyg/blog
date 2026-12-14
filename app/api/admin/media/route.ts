@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
 import { apiError, apiErrorFrom } from '@/lib/admin/server';
@@ -37,7 +37,7 @@ function channelForMediaType(type: MediaType): StorageChannel {
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return apiError('未授权', 401);
+    return adminDenied();
   }
 
   const { searchParams } = new URL(request.url);
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return apiError('未授权', 401);
+    return adminDenied();
   }
 
   try {

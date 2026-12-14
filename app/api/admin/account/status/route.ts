@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
 import { db } from '@/db';
 import { accounts } from '@/db/schema';
@@ -18,7 +18,7 @@ import { accounts } from '@/db/schema';
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return adminDenied();
   }
 
   const [credentialAccount] = await db

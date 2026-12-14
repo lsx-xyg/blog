@@ -9,6 +9,7 @@ import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
 import { normalizeCoverUrl } from '@/lib/media/server';
 import { POST_STATUS_VALUES, PostStatus } from '@/lib/types/posts';
+import { apiError } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,12 +19,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const body = await req.json().catch(() => null);
   if (!body) {
-    return NextResponse.json({ error: '请求体无效' }, { status: 400 });
+    return apiError('请求体无效', 400);
   }
 
   const existing = await db.select().from(posts).where(eq(posts.id, id)).limit(1);
   if (!existing[0]) {
-    return NextResponse.json({ error: '文章不存在' }, { status: 404 });
+    return apiError('文章不存在', 404);
   }
 
   const status = POST_STATUS_VALUES.includes(body.status) ? body.status : existing[0].status;
@@ -99,7 +100,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const [deleted] = await db.delete(posts).where(eq(posts.id, id)).returning({ id: posts.id });
 
   if (!deleted) {
-    return NextResponse.json({ error: '文章不存在' }, { status: 404 });
+    return apiError('文章不存在', 404);
   }
   revalidatePath('/');
   if (existing[0]) revalidatePath(`/posts/${existing[0].slug ?? existing[0].id}`);

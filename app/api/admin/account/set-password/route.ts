@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
 import { AppError } from '@/lib/api/server';
+import { apiError } from '@/lib/admin/server';
 
 /**
  * 无密码账号设置密码 API
@@ -20,19 +21,19 @@ import { AppError } from '@/lib/api/server';
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return adminDenied();
   }
 
   let body: { newPassword?: unknown };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求格式错误' }, { status: 400 });
+    return apiError('请求格式错误', 400);
   }
 
   const newPassword = body.newPassword;
   if (typeof newPassword !== 'string' || newPassword.length < 8) {
-    return NextResponse.json({ error: '新密码至少 8 位' }, { status: 400 });
+    return apiError('新密码至少 8 位', 400);
   }
 
   try {

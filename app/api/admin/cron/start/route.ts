@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const presetKey = body.key || 'publish_scheduled';
   const preset = getSystemJobPreset(presetKey);
   if (!preset) {
-    return apiError('未知的系统定时任务预设', 400);
+    return apiError(`未知的系统定时任务预设: ${presetKey}`, 400);
   }
 
   const [platform, cronConfig, siteSettings] = await Promise.all([

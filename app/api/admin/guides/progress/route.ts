@@ -20,7 +20,7 @@ export async function GET() {
   if (denied) return denied;
 
   const session = await getSessionUserId();
-  if (!session) return apiError('未授权', 401);
+  if (!session) return adminDenied();
   return NextResponse.json({ progress: await getProgress(session) });
 }
 
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   const session = await getSessionUserId();
-  if (!session) return apiError('未授权', 401);
+  if (!session) return adminDenied();
 
   let body: Record<string, unknown>;
   try {
@@ -58,7 +58,7 @@ export async function DELETE(request: Request) {
   if (denied) return denied;
 
   const session = await getSessionUserId();
-  if (!session) return apiError('未授权', 401);
+  if (!session) return adminDenied();
 
   const { searchParams } = new URL(request.url);
   const guideKey = searchParams.get('guideKey');
@@ -71,7 +71,7 @@ export async function DELETE(request: Request) {
 }
 
 /** 复用 requireAdmin 的会话（薄壳内取一次 userId） */
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 async function getSessionUserId(): Promise<string | null> {
   const session = await auth.api.getSession({ headers: await headers() });

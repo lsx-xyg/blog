@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { getEnv } from '@/lib/env/server';
+import { apiError } from '@/lib/api/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
   // 引导已完成 → 接口失效
   if ((row?.count ?? 0) > 0) {
-    return NextResponse.json({ error: 'Not Found' }, { status: 404 });
+    return apiError('Not Found', 404);
   }
   const expected = getEnv('SETUP_SECRET');
   if (!expected) {
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
   }
   const body = await req.json().catch(() => null);
   if (!body || body.secret !== expected) {
-    return NextResponse.json({ error: '密钥不正确' }, { status: 403 });
+    return apiError('密钥不正确', 403);
   }
   return NextResponse.json({ ok: true });
 }

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
-import { apiError, apiErrorFrom } from '@/lib/admin/server';
+import { apiErrorFrom } from '@/lib/admin/server';
 import { findUnusedMedia, batchDeleteMedia } from '@/lib/media/server';
 import { getStorageDriverForPlatform, getStorageDriver } from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
@@ -16,7 +16,7 @@ import { StorageChannel } from '@/lib/storage/shared/channels';
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return apiError('未授权', 401);
+    return adminDenied();
   }
 
   try {
@@ -33,7 +33,7 @@ export async function GET() {
 export async function DELETE(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return apiError('未授权', 401);
+    return adminDenied();
   }
 
   try {
