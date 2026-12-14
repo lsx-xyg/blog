@@ -44,6 +44,19 @@ const nextConfig: NextConfig = {
   // Vercel 部署不受此配置影响（Vercel 有自己的运行时流程）
   output: 'standalone',
 
+  /**
+   * 文件追踪：显式包含 OG 图字体
+   *
+   * app/opengraph-image.tsx 用运行时拼接的路径 readFile 读取 assets/fonts 下的
+   * 中文字体子集。Next.js 的 nft（Node File Trace）只分析静态可解析的依赖，
+   * 这种动态路径不会被自动追踪，导致部署到 Vercel serverless 后字体文件缺失、
+   * /opengraph-image 返回 500（本地因文件就在磁盘上而正常，掩盖了问题）。
+   * 这里按路由显式声明需一并打包的字体文件。
+   */
+  outputFileTracingIncludes: {
+    '/opengraph-image': ['./assets/fonts/**/*'],
+  },
+
   // 启用版本偏移保护（Skew Protection）
   // 解决在线用户在版本更新时，旧 JS 请求新服务器导致客户端崩溃的问题
   deploymentId,
