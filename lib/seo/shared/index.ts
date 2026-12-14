@@ -2,3 +2,4 @@
 export * from './site-url';
 export * from './meta';
 export * from './og-image';
+export * from './indexnow-rewrite';

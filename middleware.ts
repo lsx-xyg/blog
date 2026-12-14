@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { shouldRewriteToIndexNow } from '@/lib/seo/shared/indexnow-rewrite';
 
 /**
  * IndexNow 密钥文件：/（根）{key}.txt → API 路由
@@ -9,8 +10,9 @@ import { NextRequest, NextResponse } from 'next/server';
  * destination 查询串被丢弃），故改用 middleware 内部改写。
  *
  * matcher 先粗筛（hex 字符 + .txt，排除了 robots.txt / llms.txt 等含非 hex
- * 字符的文件名），middleware 内再用严格正则校验，不匹配直接放行，
- * 对其他路径零影响。
+ * 字符的文件名），middleware 内再用 shouldRewriteToIndexNow 严格校验，
+ * 其中站点所有权验证文件（见 lib/seo/shared/indexnow-rewrite.ts 白名单）
+ * 会放行到 public 静态文件，不匹配的其他路径零影响。
  */
 export const config = {
   matcher: ['/([0-9a-f]+\\.txt)'],
@@ -19,8 +21,8 @@ export const config = {
 export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
 
-  // 严格校验：8~128 位十六进制 + .txt（IndexNow 密钥文件格式）
-  if (!/^[0-9a-f]{8,128}\.txt$/.test(pathname.slice(1))) {
+  // 严格校验：IndexNow 密钥文件格式，且排除站点所有权验证文件白名单
+  if (!shouldRewriteToIndexNow(pathname)) {
     return NextResponse.next();
   }
 
