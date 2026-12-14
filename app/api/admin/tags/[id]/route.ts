@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { headers } from 'next/headers';
 import { isAdminUser } from '@/lib/shared';
 import { deleteTag, getTagById, getTagByName, updateTag } from '@/lib/tags/server';
@@ -14,7 +14,7 @@ import { deleteTag, getTagById, getTagByName, updateTag } from '@/lib/tags/serve
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return adminDenied();
   }
 
   const { id } = await params;
@@ -47,7 +47,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return adminDenied();
   }
 
   const { id } = await params;

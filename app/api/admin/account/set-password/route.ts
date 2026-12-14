@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
 import { AppError } from '@/lib/api/server';
 
@@ -20,7 +20,7 @@ import { AppError } from '@/lib/api/server';
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session || !isAdminUser(session.user)) {
-    return NextResponse.json({ error: '未授权' }, { status: 401 });
+    return adminDenied();
   }
 
   let body: { newPassword?: unknown };

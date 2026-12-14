@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { auth } from '@/lib/auth/server';
+import { auth, adminDenied } from '@/lib/auth/server';
 import { isAdminUser } from '@/lib/shared';
 import { db } from '@/db';
 import { userEvents } from '@/db/schema';
@@ -18,7 +18,7 @@ import { apiError } from '@/lib/admin/server';
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !isAdminUser(session.user)) {
-    return apiError('未授权', 401);
+    return adminDenied();
   }
 
   let body: { event?: unknown; target?: unknown };
