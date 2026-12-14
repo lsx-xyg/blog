@@ -12,6 +12,7 @@ import {
   normalizeQuickOrder,
 } from '@/lib/admin/shared';
 import { AppError } from '@/lib/api/server';
+import { apiError } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,7 @@ export async function PUT(req: Request) {
   try {
     const body = (await req.json()) as { order?: unknown; scope?: string };
     if (!Array.isArray(body.order) || body.order.length === 0) {
-      return NextResponse.json({ error: 'order 必须是 key 数组' }, { status: 400 });
+      return apiError('order 必须是 key 数组', 400);
     }
     const scope = body.scope === 'quick' ? 'quick' : 'cards';
     const key = scope === 'quick' ? QUICK_ORDER_KEY : DASHBOARD_ORDER_KEY;

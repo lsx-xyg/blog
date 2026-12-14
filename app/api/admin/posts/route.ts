@@ -9,6 +9,7 @@ import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
 import { normalizeCoverUrl } from '@/lib/media/server';
 import { POST_STATUS_VALUES, PostStatus } from '@/lib/types/posts';
+import { apiError } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
   if (!(await requireAdmin(req))) return adminDenied();
   const body = await req.json().catch(() => null);
   if (!body || typeof body.title !== 'string' || typeof body.content !== 'string') {
-    return NextResponse.json({ error: 'title 和 content 必填' }, { status: 400 });
+    return apiError('title 和 content 必填', 400);
   }
 
   const status = POST_STATUS_VALUES.includes(body.status) ? body.status : PostStatus.DRAFT;

@@ -10,7 +10,7 @@ import {
 } from '@/lib/storage/server';
 import { StorageChannel } from '@/lib/storage/shared/channels';
 import { probeImageDimensions, resolveMediaPlatform } from '@/lib/media/server';
-import { AppError } from '@/lib/api/server';
+import { AppError, apiError } from '@/lib/api/server';
 
 /** 上传图片 API
  *
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     // 鉴权：仅管理员可上传
     const session = await auth.api.getSession({ headers: request.headers });
     if (!isAdminUser(session?.user)) {
-      return NextResponse.json({ error: '无权限上传' }, { status: 403 });
+      return apiError('无权限上传', 403);
     }
 
     // 解析 multipart/form-data
@@ -39,13 +39,13 @@ export async function POST(request: NextRequest) {
     const file = formData.get('file');
 
     if (!file || !(file instanceof File)) {
-      return NextResponse.json({ error: '未找到上传文件' }, { status: 400 });
+      return apiError('未找到上传文件', 400);
     }
 
     // 校验图片格式和大小
     const validation = validateImage(file.type, file.size);
     if (!validation.valid) {
-      return NextResponse.json({ error: validation.error }, { status: 400 });
+      return apiError(validation.error ?? '图片校验失败', 400);
     }
 
     // 读取文件内容
@@ -54,13 +54,13 @@ export async function POST(request: NextRequest) {
     // 校验真实内容：防止伪造 Content-Type 上传非图片（P1 安全加固）
     const contentCheck = await validateImageContent(buffer, file.type);
     if (!contentCheck.valid) {
-      return NextResponse.json({ error: contentCheck.error }, { status: 400 });
+      return apiError(contentCheck.error ?? '图片内容校验失败', 400);
     }
 
     // 病毒扫描（可选，默认关闭）：启用后发现病毒或服务异常均拒绝上传（fail-closed）
     const scan = await guardUploadBuffer(buffer);
     if (!scan.ok) {
-      return NextResponse.json({ error: scan.reason }, { status: 400 });
+      return apiError(scan.reason ?? '上传被拒绝', 400);
     }
 
     // 按通道解析驱动：编辑器上传固定走「文章图片」通道（绑定档案见后台存储设置）
@@ -93,7 +93,7 @@ export async function DELETE(request: NextRequest) {
     // 鉴权：仅管理员可删除
     const session = await auth.api.getSession({ headers: request.headers });
     if (!isAdminUser(session?.user)) {
-      return NextResponse.json({ error: '无权限删除' }, { status: 403 });
+      return apiError('无权限删除', 403);
     }
 
     // 获取 key 参数
@@ -101,7 +101,7 @@ export async function DELETE(request: NextRequest) {
     const key = searchParams.get('key');
 
     if (!key) {
-      return NextResponse.json({ error: '缺少 key 参数' }, { status: 400 });
+      return apiError('缺少 key 参数', 400);
     }
 
     // 按入库时平台反查驱动删除（历史文件跟着当时的平台走，不受当前绑定影响）

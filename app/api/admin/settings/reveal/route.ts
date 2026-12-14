@@ -6,6 +6,7 @@ import { isAdminUser } from '@/lib/shared';
 import { getSetting } from '@/lib/settings/server';
 import { logSecretReveal } from '@/lib/settings/server/reveal-audit';
 import { decryptIfAvailable } from '@/lib/crypto/server';
+import { AppError, apiError } from '@/lib/api/server';
 import { db } from '@/db';
 import { accounts } from '@/db/schema';
 
@@ -50,17 +51,17 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: '请求格式错误' }, { status: 400 });
+    return apiError('请求格式错误', 400);
   }
 
   const key = body.key;
   const password = body.password;
   const dbKey = typeof key === 'string' ? SECRET_KEYS[key] : undefined;
   if (!dbKey) {
-    return NextResponse.json({ error: '不支持的字段' }, { status: 400 });
+    return apiError('不支持的字段', 400);
   }
   if (typeof password !== 'string' || password.length === 0) {
-    return NextResponse.json({ error: '请输入管理员密码' }, { status: 400 });
+    return apiError('请输入管理员密码', 400);
   }
 
   // 二次验证：校验管理员密码（用当前会话邮箱）
@@ -72,13 +73,11 @@ export async function POST(request: Request) {
     .from(accounts)
     .where(and(eq(accounts.userId, session.user.id), eq(accounts.providerId, 'credential')));
   if (!credentialAccount?.password) {
-    return NextResponse.json(
-      {
-        error: '当前账号未设置密码，请先在「账号设置」中设置密码后，再使用明文查看功能',
-        code: 'NO_PASSWORD',
-      },
-      { status: 403 },
-    );
+    return AppError.withCode(
+      'NO_PASSWORD',
+      403,
+      '当前账号未设置密码，请先在「账号设置」中设置密码后，再使用明文查看功能',
+    ).toResponse();
   }
 
   // 直接用 better-auth 的密码哈希校验，不再调用 signInEmail。
@@ -94,13 +93,13 @@ export async function POST(request: Request) {
     passwordValid = false;
   }
   if (!passwordValid) {
-    return NextResponse.json({ error: '管理员密码错误' }, { status: 401 });
+    return apiError('管理员密码错误', 401);
   }
 
   // 读取并解密目标字段
   const encrypted = await getSetting<string>(dbKey);
   if (!encrypted) {
-    return NextResponse.json({ error: '该字段尚未配置' }, { status: 404 });
+    return apiError('该字段尚未配置', 404);
   }
   const value = decryptIfAvailable(encrypted);
 

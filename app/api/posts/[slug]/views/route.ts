@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPublishedPostBySlugOrId, incrementViewCount } from '@/lib/posts/server';
 import { VIEW_DEDUP_COOKIE, VIEW_DEDUP_MAX_AGE, hasViewed, markViewed } from '@/lib/posts/shared';
+import { apiError } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +10,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const post = await getPublishedPostBySlugOrId(slug);
   if (!post) {
-    return NextResponse.json({ error: '文章不存在' }, { status: 404 });
+    return apiError('文章不存在', 404);
   }
 
   // 去重：同一浏览器 24h 内对同一文章只计一次
