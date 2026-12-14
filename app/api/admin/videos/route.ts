@@ -12,7 +12,6 @@ import { isValidVideoStatus } from '@/lib/videos/shared/video';
 import { VideoStatus } from '@/lib/types/video';
 import { StorageDriverType } from '@/lib/types/storage';
 import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
-import { ErrorCode } from '@/lib/api/server/app-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -173,10 +172,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json(record, { status: 201 });
   } catch (error) {
-    return apiErrorFrom(error, '上传失败', '视频上传失败：', {
-      // 存储驱动异常（档案未配置 / 凭证缺失）属于可修正的配置问题，不是 5xx
-      message: error instanceof Error ? error.message : undefined,
-      code: ErrorCode.BAD_REQUEST,
-    });
+    return apiErrorFrom(error, '上传失败', '视频上传失败：');
   }
 }

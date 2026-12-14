@@ -6,21 +6,17 @@
  */
 
 import { NextResponse } from 'next/server';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/auth/server';
-import { isAdminUser } from '@/lib/shared';
+import { requireAdmin, apiErrorFrom } from '@/lib/admin/server';
 import { deleteBackup, downloadBackup } from '@/lib/backup/server';
 
 export const dynamic = 'force-dynamic';
 
 /** 下载备份文件 */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session || !isAdminUser(session.user)) {
-      return NextResponse.json({ error: '未授权' }, { status: 401 });
-    }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
+  try {
     const { id } = await params;
     const { buffer, filename, mimeType } = await downloadBackup(id);
 
@@ -34,25 +30,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         'Content-Length': buffer.length.toString(),
       },
     });
-  } catch (e) {
-    console.error('下载备份失败:', e);
-    return NextResponse.json({ error: '下载备份失败' }, { status: 500 });
+  } catch (error) {
+    return apiErrorFrom(error, '下载备份失败', '下载备份失败：');
   }
 }
 
 /** 删除备份 */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session || !isAdminUser(session.user)) {
-      return NextResponse.json({ error: '未授权' }, { status: 401 });
-    }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
+  try {
     const { id } = await params;
     await deleteBackup(id);
     return NextResponse.json({ success: true });
-  } catch (e) {
-    console.error('删除备份失败:', e);
-    return NextResponse.json({ error: '删除备份失败' }, { status: 500 });
+  } catch (error) {
+    return apiErrorFrom(error, '删除备份失败', '删除备份失败：');
   }
 }

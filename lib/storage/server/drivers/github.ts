@@ -9,6 +9,7 @@ import { GithubUrlStyle as UrlStyle } from '@/lib/types/storage';
 import { generateKey } from '../utils';
 import { StorageSettings } from '@/lib/types/settings';
 import { getEnv } from '@/lib/env/server';
+import { AppError } from '@/lib/api/server/app-error';
 
 /** GitHub 图床存储驱动（生产环境用）
  *
@@ -101,7 +102,7 @@ export class GithubStorageDriver implements StorageDriverInterface {
 
   async upload(file: Buffer, filename: string, mimeType: string): Promise<UploadResult> {
     if (!this.token) {
-      throw new Error('GITHUB_STORAGE_TOKEN 环境变量未设置');
+      throw AppError.badRequest('GITHUB_STORAGE_TOKEN 环境变量未设置');
     }
 
     const key = generateKey(filename);
@@ -140,7 +141,7 @@ export class GithubStorageDriver implements StorageDriverInterface {
 
   async delete(key: string): Promise<void> {
     if (!this.token) {
-      throw new Error('GITHUB_STORAGE_TOKEN 环境变量未设置');
+      throw AppError.badRequest('GITHUB_STORAGE_TOKEN 环境变量未设置');
     }
 
     const fullPath = this.buildPath(key);
@@ -193,7 +194,7 @@ export class GithubStorageDriver implements StorageDriverInterface {
    */
   async download(key: string): Promise<Buffer> {
     if (!this.token) {
-      throw new Error('GitHub Token 未设置，无法下载私有仓库文件');
+      throw AppError.badRequest('GitHub Token 未设置，无法下载私有仓库文件');
     }
 
     const fullPath = this.buildPath(key);

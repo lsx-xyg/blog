@@ -18,6 +18,7 @@ import { encryptIfAvailable, decryptIfAvailable } from '@/lib/crypto/server';
 import { getStorageSettings, getPrivateStorageSettings } from '@/lib/settings/server';
 import { setSetting } from '@/lib/settings/server/store';
 import { StorageChannel, STORAGE_CHANNEL_META } from '@/lib/storage/shared/channels';
+import { AppError } from '@/lib/api/server/app-error';
 import {
   STORAGE_DRIVER_META,
   driverSecretFields,
@@ -114,10 +115,10 @@ export async function upsertProfile(input: {
   config: ProfileConfig;
 }): Promise<void> {
   if (!profileNameValid(input.name)) {
-    throw new Error('档案名只允许小写字母、数字和中划线（如 github / r2 / webdav）');
+    throw AppError.badRequest('档案名只允许小写字母、数字和中划线（如 github / r2 / webdav）');
   }
   if (!(STORAGE_DRIVER_VALUES as string[]).includes(input.driver)) {
-    throw new Error(`不支持的驱动类型：${input.driver}`);
+    throw AppError.badRequest('不支持的驱动类型');
   }
 
   // 合并 secret：调用方未传明文（boolean/undefined）时保留已存值。
@@ -164,7 +165,7 @@ export async function deleteProfile(name: string): Promise<void> {
   const bindings = await getChannelBindings();
   const bound = Object.entries(bindings).filter(([, v]) => v === name);
   if (bound.length > 0) {
-    throw new Error(
+    throw AppError.conflict(
       `档案「${name}」仍被通道绑定（${bound.map(([c]) => STORAGE_CHANNEL_META[c as StorageChannel].label).join('、')}），请先解除绑定`,
     );
   }
@@ -190,7 +191,7 @@ export async function setChannelBinding(
   profileName: string,
 ): Promise<void> {
   const meta = STORAGE_CHANNEL_META[channel];
-  if (!meta) throw new Error(`未知通道：${channel}`);
+  if (!meta) throw AppError.internal(`未知通道：${channel}`);
   await setSetting(meta.settingKey, profileName);
 }
 

@@ -5,6 +5,7 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { AppError } from '@/lib/api/server/app-error';
 import type {
   StorageDriverInterface,
   UploadResult,
@@ -96,7 +97,7 @@ export class S3StorageDriver implements StorageDriverInterface {
 
   async upload(file: Buffer, filename: string, mimeType: string): Promise<UploadResult> {
     if (!this.bucket) {
-      throw new Error('S3 档案未配置 bucket');
+      throw AppError.badRequest('S3 档案未配置 bucket，请先在存储设置里补全档案');
     }
 
     const key = generateKey(filename);
@@ -150,7 +151,7 @@ export class S3StorageDriver implements StorageDriverInterface {
    */
   async getPresignedUploadUrl(options: PresignedUploadOptions): Promise<PresignedUploadResult> {
     if (!this.bucket) {
-      throw new Error('S3 档案未配置 bucket');
+      throw AppError.badRequest('S3 档案未配置 bucket，请先在存储设置里补全档案');
     }
     const key = options.key ?? generateKey('video.mp4');
     const contentType = options.contentType || 'application/octet-stream';
@@ -174,7 +175,7 @@ export class S3StorageDriver implements StorageDriverInterface {
   /** 获取预签名下载 URL（私有 bucket 播放/下载用） */
   async getPresignedDownloadUrl(key: string, expiresIn = 3600): Promise<string> {
     if (!this.bucket) {
-      throw new Error('S3 档案未配置 bucket');
+      throw AppError.badRequest('S3 档案未配置 bucket，请先在存储设置里补全档案');
     }
     const command = new GetObjectCommand({
       Bucket: this.bucket,

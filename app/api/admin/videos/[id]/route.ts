@@ -6,7 +6,6 @@ import { isValidVideoStatus, isValidVideoVisibility } from '@/lib/videos/shared/
 import { VideoStatus, VideoVisibility } from '@/lib/types/video';
 import { StorageDriverType } from '@/lib/types/storage';
 import { requireAdmin, apiError, apiErrorFrom } from '@/lib/admin/server';
-import { ErrorCode } from '@/lib/api/server/app-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -133,10 +132,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
     return NextResponse.json({ ok: true, posterDeleted });
   } catch (error) {
-    return apiErrorFrom(error, '删除失败', '删除视频失败：', {
-      // 存储驱动异常属于配置问题（凭证失效 / 档案未绑定），按 400 返回可操作提示
-      message: error instanceof Error ? error.message : undefined,
-      code: ErrorCode.BAD_REQUEST,
-    });
+    return apiErrorFrom(error, '删除失败', '删除视频失败：');
   }
 }

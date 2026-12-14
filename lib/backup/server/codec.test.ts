@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BACKUP_VERSION, ENCRYPTED_MAGIC, decodeBackupContent, encodeBackupContent } from './codec';
 import type { BackupData } from './codec';
+import { AppError } from '@/lib/api/server/app-error';
 
 const KEY_32 = Buffer.from('a'.repeat(32)).toString('base64');
 
@@ -53,5 +54,24 @@ describe('decodeBackupContent', () => {
     const { content } = encodeBackupContent(makeData());
     delete process.env.ENCRYPTION_KEY;
     expect(() => decodeBackupContent(Buffer.from(content, 'utf-8'))).toThrow('备份文件解密失败');
+  });
+
+  it('解密失败抛 AppError(500)，且文案不被二次包装', () => {
+    process.env.ENCRYPTION_KEY = KEY_32;
+    const { content } = encodeBackupContent(makeData());
+    delete process.env.ENCRYPTION_KEY;
+
+    let caught: unknown;
+    try {
+      decodeBackupContent(Buffer.from(content, 'utf-8'));
+    } catch (e) {
+      caught = e;
+    }
+
+    expect(caught).toBeInstanceOf(AppError);
+    expect((caught as AppError).status).toBe(500);
+    // 原实现是 try 内抛错又被自己的 catch 包裹，日志里会出现「解密失败: 解密失败: ...」
+    expect((caught as AppError).message).toBe('备份文件解密失败，请检查 ENCRYPTION_KEY 配置');
+    expect((caught as AppError).message.match(/解密失败/g)).toHaveLength(1);
   });
 });

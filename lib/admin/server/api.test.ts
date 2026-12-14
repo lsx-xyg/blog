@@ -77,42 +77,14 @@ describe('apiErrorFrom', () => {
     expect(console.error).toHaveBeenCalledWith('删除媒体失败：', err);
   });
 
-  describe('options.code（已知业务错误，如存储驱动配置异常）', () => {
-    it('按指定语义返回 400，而不是笼统的 500', async () => {
-      const err = new Error('S3 档案未配置 accessKey');
-      const res = apiErrorFrom(err, '预签名失败', '视频预签名失败：', {
-        message: err.message,
-        code: ErrorCode.BAD_REQUEST,
-      });
-      expect(res.status).toBe(400);
-      expect(await body(res)).toEqual({
-        error: 'S3 档案未配置 accessKey',
-        code: ErrorCode.BAD_REQUEST,
-      });
-    });
-
-    it('未给 message 时回落到 fallbackMessage', async () => {
-      const res = apiErrorFrom(new Error('x'), '上传失败', '视频上传失败：', {
-        code: ErrorCode.BAD_REQUEST,
-      });
-      expect((await body(res)).error).toBe('上传失败');
-    });
-
-    it('仍然记录原始异常（排障需要）', () => {
-      const err = new Error('credential expired');
-      apiErrorFrom(err, '上传失败', '视频上传失败：', {
-        code: ErrorCode.BAD_REQUEST,
-      });
-      expect(console.error).toHaveBeenCalledWith('视频上传失败：', err);
-    });
-
-    it('传了 code 也不影响 AppError 的透传优先级', async () => {
-      const res = apiErrorFrom(AppError.conflict('同名档案已存在'), '保存失败', undefined, {
-        code: ErrorCode.BAD_REQUEST,
-      });
-      expect(res.status).toBe(409);
-      expect((await body(res)).code).toBe(ErrorCode.CONFLICT);
-    });
+  it.each([
+    'connect ECONNREFUSED 10.0.0.5:5432',
+    'S3 endpoint=https://xxx.r2.cloudflarestorage.com bucket=blog',
+    'password=hunter2',
+  ])('任何异常文案都不会随着 500 返回：%s', async (leaky) => {
+    const json = await body(apiErrorFrom(new Error(leaky), '操作失败'));
+    expect(json.error).toBe('操作失败');
+    expect(JSON.stringify(json)).not.toContain(leaky);
   });
 });
 
