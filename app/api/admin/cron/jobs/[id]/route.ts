@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { getCronJob, updateCronJob, deleteCronJob } from '@/lib/cron/server';
 import type { CronJobConfig } from '@/lib/types/cron';
-import { AppError } from '@/lib/api/server';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,14 +19,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const jobId = Number.parseInt(id, 10);
     if (Number.isNaN(jobId)) {
-      return NextResponse.json({ error: '无效的任务 ID' }, { status: 400 });
+      return apiError('无效的任务 ID', 400);
     }
 
     const job = await getCronJob(jobId);
     return NextResponse.json({ job });
   } catch (error) {
-    console.error('获取定时任务详情失败：', error);
-    return AppError.internal('获取定时任务详情失败', error).toResponse();
+    return apiErrorFrom(error, '获取定时任务详情失败', '获取定时任务详情失败：');
   }
 }
 
@@ -38,15 +37,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const jobId = Number.parseInt(id, 10);
     if (Number.isNaN(jobId)) {
-      return NextResponse.json({ error: '无效的任务 ID' }, { status: 400 });
+      return apiError('无效的任务 ID', 400);
     }
 
     const body = (await req.json()) as { job: Partial<CronJobConfig> };
     await updateCronJob(jobId, body.job);
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('更新定时任务失败：', error);
-    return AppError.internal('更新定时任务失败', error).toResponse();
+    return apiErrorFrom(error, '更新定时任务失败', '更新定时任务失败：');
   }
 }
 
@@ -58,13 +56,12 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     const { id } = await params;
     const jobId = Number.parseInt(id, 10);
     if (Number.isNaN(jobId)) {
-      return NextResponse.json({ error: '无效的任务 ID' }, { status: 400 });
+      return apiError('无效的任务 ID', 400);
     }
 
     await deleteCronJob(jobId);
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('删除定时任务失败：', error);
-    return AppError.internal('删除定时任务失败', error).toResponse();
+    return apiErrorFrom(error, '删除定时任务失败', '删除定时任务失败：');
   }
 }

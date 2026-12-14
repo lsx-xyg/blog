@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { getJobHistory } from '@/lib/cron/server';
-import { AppError } from '@/lib/api/server';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,13 +16,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const jobId = Number.parseInt(id, 10);
     if (Number.isNaN(jobId)) {
-      return NextResponse.json({ error: '无效的任务 ID' }, { status: 400 });
+      return apiError('无效的任务 ID', 400);
     }
 
     const history = await getJobHistory(jobId);
     return NextResponse.json({ history });
   } catch (error) {
-    console.error('获取任务执行历史失败：', error);
-    return AppError.internal('获取任务执行历史失败', error).toResponse();
+    return apiErrorFrom(error, '获取任务执行历史失败', '获取任务执行历史失败：');
   }
 }

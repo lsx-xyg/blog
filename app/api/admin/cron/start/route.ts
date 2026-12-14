@@ -10,7 +10,7 @@ import { getDeployPlatform } from '@/lib/settings/server';
 import { getCronSettings, getSiteSettings } from '@/lib/settings/server';
 import { CronDeployPlatform } from '@/lib/types/settings';
 import { getPresetKeyFromTitle, getSystemJobPreset } from '@/lib/cron/shared';
-import { AppError } from '@/lib/api/server';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const presetKey = body.key || 'publish_scheduled';
   const preset = getSystemJobPreset(presetKey);
   if (!preset) {
-    return NextResponse.json({ error: `未知的系统定时任务预设: ${presetKey}` }, { status: 400 });
+    return apiError('未知的系统定时任务预设', 400);
   }
 
   const [platform, cronConfig, siteSettings] = await Promise.all([
@@ -33,15 +33,12 @@ export async function POST(req: Request) {
   const siteUrl = siteSettings.siteUrl;
 
   if (!cronConfig.secret) {
-    return NextResponse.json({ error: 'CRON_SECRET 未配置，无法启动定时任务' }, { status: 400 });
+    return apiError('CRON_SECRET 未配置，无法启动定时任务', 400);
   }
 
   if (platform === CronDeployPlatform.VERCEL) {
     if (!siteUrl) {
-      return NextResponse.json(
-        { error: '站点 URL 未配置，请在「设置 → 站点设置」中配置站点 URL' },
-        { status: 400 },
-      );
+      return apiError('站点 URL 未配置，请在「设置 → 站点设置」中配置站点 URL', 400);
     }
 
     try {
@@ -91,8 +88,7 @@ export async function POST(req: Request) {
         jobId,
       });
     } catch (error) {
-      console.error('启动系统定时任务失败：', error);
-      return AppError.internal('启动定时任务失败', error).toResponse();
+      return apiErrorFrom(error, '启动定时任务失败', '启动系统定时任务失败：');
     }
   } else {
     // SERVER 模式：node-cron 在 instrumentation.ts 中启动

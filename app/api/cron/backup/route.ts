@@ -13,6 +13,7 @@ import { NextResponse } from 'next/server';
 import { createBackup } from '@/lib/backup/server';
 import { verifyCronRequest } from '@/lib/cron/server';
 import { BackupTrigger } from '@/lib/types/backup';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
     const auth = await verifyCronRequest(request);
     if (!auth.ok) {
       console.warn(`[cron/backup] ${auth.error}`);
-      return NextResponse.json({ error: auth.error }, { status: auth.status });
+      return apiError(auth.error, auth.status);
     }
 
     // 执行自动备份
@@ -36,8 +37,7 @@ export async function GET(request: Request) {
       fileKey: record.fileKey,
       size: record.size,
     });
-  } catch (e) {
-    console.error('[cron/backup] 自动备份失败:', e);
-    return NextResponse.json({ error: '自动备份失败' }, { status: 500 });
+  } catch (error) {
+    return apiErrorFrom(error, '自动备份失败', '[cron/backup] 自动备份失败：');
   }
 }

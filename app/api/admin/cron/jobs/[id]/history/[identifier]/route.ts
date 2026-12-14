@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { getJobHistoryDetail } from '@/lib/cron/server';
-import { AppError } from '@/lib/api/server';
+import { apiError, apiErrorFrom } from '@/lib/admin/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,13 +20,12 @@ export async function GET(
     const jobId = Number.parseInt(id, 10);
     // identifier 是 cron-job.org 的字符串标识符（如 8440447-16-8-204），不做数值转换
     if (Number.isNaN(jobId) || !identifier) {
-      return NextResponse.json({ error: '无效的任务 ID 或执行标识符' }, { status: 400 });
+      return apiError('无效的任务 ID 或执行标识符', 400);
     }
 
     const detail = await getJobHistoryDetail(jobId, identifier);
     return NextResponse.json({ executionDetails: detail });
   } catch (error) {
-    console.error('获取执行详情失败：', error);
-    return AppError.internal('获取执行详情失败', error).toResponse();
+    return apiErrorFrom(error, '获取执行详情失败', '获取执行详情失败：');
   }
 }
