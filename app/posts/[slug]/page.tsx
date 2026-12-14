@@ -48,6 +48,13 @@ export async function generateMetadata({
   // summary 缺失或过短时用正文摘要兜底（Bing 会标记过短/缺失的描述）
   const description = buildPostDescription(post.summary, post.content);
 
+  // 有封面时用封面图；无封面时**不写 images 键**，让文件式 app/opengraph-image.tsx
+  // 的默认大图自动注入。注意：写成 `images: undefined` 也会占位，反而阻止默认图注入
+  // （Next.js 以 hasOwnProperty('images') 判定），所以必须整键省略。
+  const coverImages = post.coverUrl
+    ? [{ url: post.coverUrl, width: 1200, height: 630, alt: post.title }]
+    : undefined;
+
   return {
     title: post.title,
     description,
@@ -63,22 +70,13 @@ export async function generateMetadata({
       publishedTime: post.publishedAt?.toISOString(),
       modifiedTime: post.updatedAt?.toISOString(),
       authors: ['林圣轩'],
-      images: post.coverUrl
-        ? [
-            {
-              url: post.coverUrl,
-              width: 1200,
-              height: 630,
-              alt: post.title,
-            },
-          ]
-        : undefined,
+      ...(coverImages ? { images: coverImages } : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title: post.title,
       description,
-      images: post.coverUrl ? [post.coverUrl] : undefined,
+      ...(coverImages ? { images: coverImages.map((img) => img.url) } : {}),
     },
   };
 }
