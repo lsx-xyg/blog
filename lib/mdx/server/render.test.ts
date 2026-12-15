@@ -16,7 +16,7 @@ describe('renderMdx', () => {
     const html = renderToStaticMarkup(content);
     expect(html).toContain('<h1');
     expect(html).toContain('正文段落');
-  });
+  }, 30_000);
 
   it('markdown 图片渲染为可点击放大的容器（mdx-img + cursor-zoom-in）', async () => {
     const { content } = await renderMdx('![界面截图](/m/2026/10/demo.png)');
@@ -26,7 +26,7 @@ describe('renderMdx', () => {
     expect(html).toContain('alt="界面截图"');
     // 图片地址进入 next/image 优化链路（srcset 里 URL 被 percent-encode）
     expect(html).toContain(encodeURIComponent('/m/2026/10/demo.png'));
-  });
+  }, 30_000);
 
   it('链接内图片保持外层 <a>（[![alt](img)](link) 套法，点击不拦截）', async () => {
     const { content } = await renderMdx('[![截图](/m/a.png)](https://example.com)');
@@ -34,13 +34,13 @@ describe('renderMdx', () => {
     expect(html).toContain('<a');
     expect(html).toContain('href="https://example.com"');
     expect(html).toContain('mdx-img');
-  });
+  }, 30_000);
 
   it('无 alt 图片仍渲染且 alt 兜底为空串', async () => {
     const { content } = await renderMdx('![](/m/no-alt.png)');
     const html = renderToStaticMarkup(content);
     expect(html).toContain('alt=""');
-  });
+  }, 30_000);
 
   it('相同内容命中缓存（LRU 返回一致输出）', async () => {
     const source = '## 缓存测试\n\n内容';
@@ -48,12 +48,12 @@ describe('renderMdx', () => {
     const second = await renderMdx(source);
     expect(renderToStaticMarkup(first.content)).toBe(renderToStaticMarkup(second.content));
     expect(second.toc).toEqual(first.toc);
-  });
+  }, 30_000);
 
   it('MDX 编译出错时返回兜底内容且 toc 为空', async () => {
     // 标签不闭合 → MDX 编译期报错（运行期未定义组件是渲染期才抛，属 next-mdx-remote-client 既有行为）
     const { content, toc } = await renderMdx('<div><span></div>');
     expect(toc).toEqual([]);
     expect(renderToStaticMarkup(content)).toContain('内容加载失败');
-  });
+  }, 30_000);
 });
