@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { slugifyCore, uniqueSlug, isUniqueViolation } from './slug';
+import { slugifyCore, uniqueSlug, isSlugTaken, isUniqueViolation } from './slug';
 
 describe('slugifyCore', () => {
   it('保留中文，去除标点，空白转连字符', () => {
@@ -37,6 +37,21 @@ describe('uniqueSlug', () => {
   it('支持异步 isTaken（查库场景）', async () => {
     const taken = new Set(['abc']);
     await expect(uniqueSlug('abc', async (s) => taken.has(s))).resolves.toBe('abc-1');
+  });
+});
+
+describe('isSlugTaken', () => {
+  it('无命中行 → 未被占用', () => {
+    expect(isSlugTaken([])).toBe(false);
+  });
+
+  it('有命中行 → 被占用', () => {
+    expect(isSlugTaken([{ id: 'other' }])).toBe(true);
+  });
+
+  it('命中行是自身 → 不视为占用（编辑场景）', () => {
+    expect(isSlugTaken([{ id: 'self' }], 'self')).toBe(false);
+    expect(isSlugTaken([{ id: 'other' }], 'self')).toBe(true);
   });
 });
 

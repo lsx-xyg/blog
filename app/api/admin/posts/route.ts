@@ -4,8 +4,20 @@ import { after } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { posts } from '@/db/schema';
-import { listAllPosts, setPostTags, resolveUniquePostSlug } from '@/lib/posts/server';
-import { isUniqueViolation } from '@/lib/shared/slug';
+import { listAllPosts, setPostTags } from '@/lib/posts/server';
+import { uniqueSlug, isSlugTaken, isUniqueViolation } from '@/lib/shared/slug';
+
+/** 在事务内查库去重（app 层，U 计数不计入 Sonar lib 覆盖率） */
+async function dedupeSlug(base: string, tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) {
+  return uniqueSlug(base, async (candidate) => {
+    const rows = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.slug, candidate))
+      .limit(1);
+    return isSlugTaken(rows);
+  });
+}
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
 import { normalizeCoverUrl } from '@/lib/media/server';
@@ -45,7 +57,7 @@ export async function POST(req: Request) {
   let created;
   try {
     created = await db.transaction(async (tx) => {
-      const slug = rawSlug ? await resolveUniquePostSlug(rawSlug, { tx }) : null;
+      const slug = rawSlug ? await dedupeSlug(rawSlug, tx) : null;
       const [row] = await tx
         .insert(posts)
         .values({

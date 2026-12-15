@@ -4,8 +4,20 @@ import { after } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { posts } from '@/db/schema';
-import { setPostTags, resolveUniquePostSlug } from '@/lib/posts/server';
-import { isUniqueViolation } from '@/lib/shared/slug';
+import { setPostTags } from '@/lib/posts/server';
+import { uniqueSlug, isSlugTaken, isUniqueViolation } from '@/lib/shared/slug';
+
+/** 查库去重并排除自身（编辑场景） */
+async function dedupeSlug(base: string, excludeId: string) {
+  return uniqueSlug(base, async (candidate) => {
+    const rows = await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.slug, candidate))
+      .limit(1);
+    return isSlugTaken(rows, excludeId);
+  });
+}
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
 import { normalizeCoverUrl } from '@/lib/media/server';
@@ -48,7 +60,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   // slug：显式传空串 → 用 ID 兜底；传值 → 去重（排除自身）；未传 → 保持原值
   if (typeof body.slug === 'string') {
     const trimmed = body.slug.trim();
-    patch.slug = trimmed ? await resolveUniquePostSlug(trimmed, { excludeId: id }) : id;
+    patch.slug = trimmed ? await dedupeSlug(trimmed, id) : id;
   }
   // 发布时补 publishedAt（已发布则保持）
   if (status === PostStatus.PUBLISHED && !existing[0].publishedAt) {

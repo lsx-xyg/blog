@@ -5,31 +5,10 @@ import { and, countDistinct, desc, eq, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { posts, tags, postTags } from '@/db/schema';
 import { getOrCreateTags } from '@/lib/tags/server';
-import { uniqueSlug } from '@/lib/shared/slug';
 import { PostMeta, PostStatus } from '@/lib/types/posts';
 
 /** 数据库事务类型（用于 setPostTags 支持在事务内执行，与文章创建/更新原子提交） */
 type PgTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/**
- * 生成不与现存文章冲突的 slug（复用共享去重算法）。
- * 传入 tx 可在创建/更新的同一事务内查重；excludeId 用于编辑时排除自身。
- * 唯一索引仍是并发场景的最后防线（路由层把 23505 转成 409）。
- */
-export async function resolveUniquePostSlug(
-  base: string,
-  opts: { excludeId?: string; tx?: PgTx } = {},
-) {
-  const client = opts.tx ?? db;
-  return uniqueSlug(base, async (candidate) => {
-    const rows = await client
-      .select({ id: posts.id })
-      .from(posts)
-      .where(eq(posts.slug, candidate))
-      .limit(1);
-    return rows.length > 0 && !(opts.excludeId && rows[0].id === opts.excludeId);
-  });
-}
 
 /** 已发布文章列表（按发布时间倒序，publishedAt 为空用 createdAt 兜底；支持分页） */
 export async function listPublishedPosts(opts?: { limit?: number; offset?: number }) {

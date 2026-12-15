@@ -58,6 +58,14 @@ export async function uniqueSlug(
   return `${base}-${suffix}`;
 }
 
+/**
+ * 查库结果 → 是否被占用（排除自身）。DB 去重函数的纯判定部分，便于单测。
+ * rows 为命中的行（至少含 id）；excludeId 为编辑时排除的自身 id。
+ */
+export function isSlugTaken(rows: { id: string }[], excludeId?: string): boolean {
+  return rows.length > 0 && !(excludeId && rows[0].id === excludeId);
+}
+
 /** 识别 PostgreSQL 唯一约束冲突（23505），用于路由兜底转成 409 */
 export function isUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
