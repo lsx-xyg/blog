@@ -56,8 +56,8 @@ interface LazyImageProps {
   quality?: number;
   /** 是否在加载时显示脉冲动画（默认 true） */
   showSkeleton?: boolean;
-  /** 点击图片的回调（可选） */
-  onClick?: () => void;
+  /** 点击图片的回调（可选；鼠标点击透传事件，键盘激活不携带事件） */
+  onClick?: (event?: React.MouseEvent<HTMLDivElement>) => void;
   /** 图片加载完成的回调 */
   onLoad?: () => void;
   /** 图片加载失败的回调 */
