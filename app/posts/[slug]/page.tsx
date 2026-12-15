@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { getPublishedPostBySlugOrId, listPublishedPosts } from '@/lib/posts/server';
+import { legacyPostRedirectPath } from '@/lib/posts/shared/slug';
 import { renderMdx } from '@/lib/mdx/server';
 import { formatDate } from '@/lib/shared';
 import { CodeCopy } from '@/components/posts/code-copy';
@@ -85,6 +86,10 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const post = await getPost(slug);
   if (!post) notFound();
+
+  // 存量文章补 slug 后，旧 UUID 链接 308 永久重定向到语义化 slug URL（保留已收录链接权重）
+  const legacyRedirect = legacyPostRedirectPath(slug, post);
+  if (legacyRedirect) permanentRedirect(legacyRedirect);
 
   // 阅读时长估算：中文约 500 字/分钟（markdown 原文含语法，取整保护最小 1 分钟）
   const readingMinutes = Math.max(1, Math.round(post.content.length / 500));

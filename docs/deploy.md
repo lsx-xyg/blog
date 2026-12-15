@@ -187,3 +187,39 @@ git pull && docker compose up -d --build
 | 定时任务不跑                          | `DEPLOY_PLATFORM` 缺省为 VERCEL | .env 设 `DEPLOY_PLATFORM=SERVER` 后重建容器        |
 | 上传图片成功但前台不显示              | 用了 LOCAL 驱动但没挂卷         | 参考 §7.6 挂载 uploads 卷                          |
 | 中文标签/内容乱码                     | 容器时区/编码                   | 镜像已设 `TZ=Asia/Shanghai`，确认部署用的最新镜像  |
+
+## 8. 一次性数据脚本（Vercel 部署怎么跑）
+
+Vercel 是 Serverless 运行时，没有常驻 shell，不能直接 `npm run posts:backfill-slugs` 这类 CLI 脚本。做法是**本地连 Neon 生产库**执行：
+
+1. Vercel 项目 → **Settings → Environment Variables**，复制 `DATABASE_URL_UNPOOLED`（Neon 直连串，不带 `-pooler`）。
+2. 临时把本地 `.env.local` 的 `DATABASE_URL` 指向生产直连串。注意脚本通过 `lib/env/server/load.ts` 加载 env，且是 `override: true`——**进程里直接 `DATABASE_URL=... npm run` 不生效**，必须改文件；先备份：
+
+   ```bash
+   cp .env.local .env.local.bak
+   # 编辑 .env.local：DATABASE_URL=<上一步复制的 DATABASE_URL_UNPOOLED 直连串>
+   ```
+
+3. 先预览，核对「文章总数 / 待回填条数」与线上一致：
+
+   ```bash
+   npm run posts:backfill-slugs -- --dry-run
+   ```
+
+4. 确认无误后真实写入：
+
+   ```bash
+   npm run posts:backfill-slugs
+   ```
+
+5. 恢复本地配置：
+
+   ```bash
+   mv .env.local.bak .env.local
+   ```
+
+说明：
+
+- 批量写库建议用 Neon **直连串**（`-pooler` 池化连接有限制）；脚本读的是 `DATABASE_URL`，所以把直连串临时填进 `DATABASE_URL` 即可
+- 脚本幂等、可重复执行；单条撞唯一约束（23505）会记录后继续
+- 回填后访问旧 UUID 链接应 **308** 跳到新 slug 链接，可作为线上验证
