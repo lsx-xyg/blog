@@ -143,7 +143,7 @@ export function PostEditor({ postId, initialData, adminPath }: PostEditorProps) 
                 </div>
                 <div>
                   <label htmlFor="field-2" className={label}>
-                    Slug（留空自动用 ID）
+                    Slug（随标题自动生成，可手动改）
                   </label>
                   <input
                     id="field-2"
