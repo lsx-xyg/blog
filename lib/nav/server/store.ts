@@ -24,12 +24,18 @@ export async function listNavItems(): Promise<NavItemView[]> {
 
 /**
  * 前台可见导航：过滤 visible + 按 sortOrder 排序。
- * 表为空（迁移未播种）时回落 DEFAULT_NAV_ITEMS，避免站点导航整体消失。
+ * 表为空（迁移未播种）或读库失败（如预览环境尚未迁移 nav_items）时回落
+ * DEFAULT_NAV_ITEMS，避免整站布局因导航读取失败而崩溃。
  */
 export async function getVisibleNavItems(): Promise<NavItemView[]> {
-  const all = await listNavItems();
-  if (all.length === 0) return DEFAULT_NAV_ITEMS;
-  return selectVisibleNavItems(all);
+  try {
+    const all = await listNavItems();
+    if (all.length === 0) return DEFAULT_NAV_ITEMS;
+    return selectVisibleNavItems(all);
+  } catch (error) {
+    console.error('[nav] 读取导航失败，回落默认导航：', error);
+    return DEFAULT_NAV_ITEMS;
+  }
 }
 
 export async function createNavItem(input: NavItemCreateInput): Promise<NavItemView> {

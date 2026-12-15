@@ -6,6 +6,7 @@ const dbState = vi.hoisted(() => ({
   updatedSets: [] as Record<string, unknown>[],
   deleted: 0,
   returnedRow: null as unknown,
+  selectShouldFail: false,
 }));
 
 vi.mock('@/db', () => {
@@ -13,7 +14,10 @@ vi.mock('@/db', () => {
     const result = dbState.selectRows.shift() ?? [];
     const self: Record<string, unknown> = {
       from: () => self,
-      orderBy: () => Promise.resolve(result),
+      orderBy: () =>
+        dbState.selectShouldFail
+          ? Promise.reject(new Error('relation "nav_items" does not exist'))
+          : Promise.resolve(result),
     };
     return self;
   };
@@ -78,6 +82,7 @@ beforeEach(() => {
   dbState.updatedSets = [];
   dbState.deleted = 0;
   dbState.returnedRow = ROW;
+  dbState.selectShouldFail = false;
 });
 
 describe('nav store', () => {
@@ -113,6 +118,15 @@ describe('nav store', () => {
     dbState.selectRows = [[]];
     const items = await getVisibleNavItems();
     expect(items).toEqual(DEFAULT_NAV_ITEMS);
+  });
+
+  it('getVisibleNavItems 读库失败（如表尚未迁移）时回落默认导航而不抛错', async () => {
+    dbState.selectShouldFail = true;
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const items = await getVisibleNavItems();
+    expect(items).toEqual(DEFAULT_NAV_ITEMS);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('createNavItem 使用默认值（visible=true / external=false / icon=null）', async () => {
