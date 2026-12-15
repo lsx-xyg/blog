@@ -49,6 +49,10 @@ const DRAG_THRESHOLD = 8;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const clampScale = (s: number) => clamp(s, MIN_SCALE, MAX_SCALE);
 
+/** 关闭灯箱后短窗口内忽略触发容器的 click：遮罩关闭的 click 穿透防护（跨实例共享） */
+export const backdropCloseGuard = { at: 0 };
+const CLICK_THROUGH_GUARD_MS = 200;
+
 /** 链接内图片不拦截点击：点击目标命中 <a> 祖先时放行链接跳转 */
 function shouldOpenLightbox(event?: ReactMouseEvent<HTMLDivElement>): boolean {
   if (!event) return true; // 键盘激活（keyActivate 不带事件）
@@ -105,6 +109,26 @@ export function ZoomableImage({ src, alt, className, sizes }: ZoomableImageProps
     },
     [],
   );
+
+  /**
+   * 关闭发生在 pointerup，随后的 click 事件派发时灯箱已从 DOM 移除，
+   * 浏览器会把这次 click 判给遮罩底下的页面元素（如正文图片），
+   * 造成「点遮罩关闭后穿透点击到底层」甚至立刻重新弹出灯箱。
+   * 用 document 捕获阶段的一次性拦截器吃掉紧随的 click。
+   */
+  const suppressTrailingClick = useCallback(() => {
+    backdropCloseGuard.at = Date.now();
+    const swallow = (e: MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    // 用户下一次按下（新交互开始）立即解除吞 click——保证「关闭后马上点图重开」不被误吞
+    const disarm = () => document.removeEventListener('click', swallow, true);
+    document.addEventListener('click', swallow, { capture: true, once: true });
+    document.addEventListener('pointerdown', disarm, { capture: true, once: true });
+    // 兜底清理：若始终没有后续 click / pointerdown（如 Esc 关闭），避免拦截器长期滞留
+    window.setTimeout(disarm, 250);
+  }, []);
 
   /** 关闭并复位缩放状态 */
   const close = useCallback(() => {
@@ -280,6 +304,7 @@ export function ZoomableImage({ src, alt, className, sizes }: ZoomableImageProps
         !moved &&
         scaleRef.current <= MIN_SCALE
       ) {
+        suppressTrailingClick();
         close();
       }
       downOnBackdrop.current = false;
@@ -288,7 +313,10 @@ export function ZoomableImage({ src, alt, className, sizes }: ZoomableImageProps
   };
 
   const handleClick = (event?: ReactMouseEvent<HTMLDivElement>) => {
-    if (shouldOpenLightbox(event)) setOpen(true);
+    if (!shouldOpenLightbox(event)) return;
+    // 遮罩关闭后的穿透 click（落回本组件触发容器）在短窗口内忽略，避免立即重新弹出
+    if (event && Date.now() - backdropCloseGuard.at < CLICK_THROUGH_GUARD_MS) return;
+    setOpen(true);
   };
 
   return (

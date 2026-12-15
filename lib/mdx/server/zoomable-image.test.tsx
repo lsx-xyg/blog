@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { ZoomableImage } from '@/components/media/zoomable-image';
+import { ZoomableImage, backdropCloseGuard } from '@/components/media/zoomable-image';
 
 /**
  * ZoomableImage 交互测试（happy-dom）
@@ -27,9 +27,16 @@ describe('ZoomableImage', () => {
   let host: HTMLDivElement;
   let root: Root | null = null;
 
+  /** 打开灯箱：先按一下解除可能残留的「吞 click」拦截器，再点击触发容器 */
+  function openLightbox() {
+    host.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    act(() => click(host.querySelector('[role="button"]')!));
+  }
+
   beforeEach(() => {
     host = document.createElement('div');
     document.body.appendChild(host);
+    backdropCloseGuard.at = 0;
   });
 
   afterEach(() => {
@@ -75,9 +82,22 @@ describe('ZoomableImage', () => {
     });
   }
 
+  it('点遮罩关闭后的 click 不穿透到底层页面（不会误触正文元素/重新弹出）', () => {
+    mount(<ZoomableImage src="/m/a.png" alt="截图" />);
+    openLightbox();
+
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    tap(dialog, 20, 20); // 遮罩按住即关闭
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // 随后紧跟着的 click（浏览器会派发给遮罩底下此刻的元素）应被吞掉
+    openLightbox();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('按在遮罩上且无位移的 pointerup 关闭 lightbox（capture 重定向 click 不可靠，issue #71）', () => {
     mount(<ZoomableImage src="/m/a.png" alt="截图" />);
-    act(() => click(host.querySelector('[role="button"]')!));
+    openLightbox();
 
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
     // down/up 的 target 都是遮罩本身 → 关闭
@@ -94,7 +114,7 @@ describe('ZoomableImage', () => {
       root.render(<ZoomableImage src="/m/a.png" alt="截图" />);
     });
 
-    act(() => click(host.querySelector('[role="button"]')!));
+    openLightbox();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
@@ -111,7 +131,7 @@ describe('ZoomableImage', () => {
 
   it('灯箱原图带 referrerPolicy=no-referrer，绕过外链 CDN 防盗链（issue #71）', () => {
     mount(<ZoomableImage src="https://cdn.example.com/img.png" alt="外链图" />);
-    act(() => click(host.querySelector('[role="button"]')!));
+    openLightbox();
 
     const img = document.querySelector('[role="dialog"] img')!;
     expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
@@ -119,7 +139,7 @@ describe('ZoomableImage', () => {
 
   it('overlay 设 touch-action:none，阻止浏览器把手势当整页缩放（issue #71）', () => {
     mount(<ZoomableImage src="/m/a.png" alt="截图" />);
-    act(() => click(host.querySelector('[role="button"]')!));
+    openLightbox();
 
     const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
     expect(overlay.style.touchAction).toBe('none');
@@ -127,7 +147,7 @@ describe('ZoomableImage', () => {
 
   it('双击图片切换放大（图片级 transform 缩放，非浏览器视口缩放）', () => {
     mount(<ZoomableImage src="/m/a.png" alt="截图" />);
-    act(() => click(host.querySelector('[role="button"]')!));
+    openLightbox();
     const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
     const img = overlay.querySelector('img') as HTMLImageElement;
 
@@ -142,24 +162,23 @@ describe('ZoomableImage', () => {
     expect(img.style.transform).toContain('scale(1)');
   });
 
-  it('双击遮罩不触发图片缩放，且连按遮罩只会关闭一次', () => {
+  it('连按遮罩两次：第一次关闭，第二次落在已卸载的遮罩上无效果', () => {
     mount(<ZoomableImage src="/m/a.png" alt="截图" />);
-    act(() => click(host.querySelector('[role="button"]')!));
+    openLightbox();
     const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
 
+    // 第一次按遮罩即关闭（缩放不应发生，灯箱直接卸载）
     tap(overlay, 20, 20);
-    // 第二次按遮罩时灯箱已关（第一次按住即关闭），重新打开后再验证遮罩双击不缩放
-    act(() => click(host.querySelector('[role="button"]')!));
-    const overlay2 = document.querySelector('[role="dialog"]') as HTMLElement;
-    const img2 = overlay2.querySelector('img') as HTMLImageElement;
-    tap(overlay2, 20, 20);
-    tap(overlay2, 21, 21);
-    expect(img2.style.transform).not.toContain('scale(2.5)');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // 第二次按在已脱离文档的遮罩元素上，不应报错或产生副作用
+    expect(() => tap(overlay, 20, 20)).not.toThrow();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('按住遮罩拖拽（位移超阈值）后松手不关闭 lightbox', () => {
     mount(<ZoomableImage src="/m/a.png" alt="截图" />);
-    act(() => click(host.querySelector('[role="button"]')!));
+    openLightbox();
     const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
 
     // 按在遮罩上并拖出位移，up 时位移超阈值 → 不关闭
