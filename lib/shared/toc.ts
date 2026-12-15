@@ -1,4 +1,6 @@
 /** 从 Markdown 内容提取标题生成目录（TOC） */
+import { SLUG_STRIP_RE } from './slug';
+
 export type TocItem = {
   id: string;
   text: string;
@@ -9,7 +11,7 @@ export type TocItem = {
 function slugify(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[^\w\u4e00-\u9fa5\s-]/g, '')
+    .replace(SLUG_STRIP_RE, '')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .trim();

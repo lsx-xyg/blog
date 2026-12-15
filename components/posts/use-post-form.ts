@@ -6,10 +6,16 @@
  * 收口：form 状态、步骤导航、标签加载、保存编排（新建/编辑分支 + toast + 跳转）。
  * 组件层只做 JSX 装配。payload 构造/校验在 lib/posts/shared/form.ts（纯函数）。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
-import { PostFormData, emptyForm, buildPostPayload, validatePostForm } from '@/lib/posts/shared';
+import {
+  PostFormData,
+  emptyForm,
+  buildPostPayload,
+  validatePostForm,
+  slugifyPostTitle,
+} from '@/lib/posts/shared';
 
 export function usePostForm({
   postId,
@@ -45,7 +51,22 @@ export function usePostForm({
     };
   }, []);
 
-  const set = (k: keyof PostFormData, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  // slug 自动跟随标题：仅新建且初始无 slug 时启用；用户手动编辑后停止覆盖，
+  // 手动清空则恢复自动跟随（#30）。
+  const slugDirty = useRef(postId !== null || Boolean(initialData?.slug));
+
+  const set = (k: keyof PostFormData, v: string | boolean) => {
+    if (k === 'slug') {
+      // 清空视为放弃手动值，恢复自动跟随；有值则标记为手动编辑
+      slugDirty.current = typeof v === 'string' && v.trim() !== '';
+    }
+    setForm((f) => {
+      if (k === 'title' && !slugDirty.current && typeof v === 'string') {
+        return { ...f, title: v, slug: slugifyPostTitle(v) };
+      }
+      return { ...f, [k]: v };
+    });
+  };
 
   const goToStep = (step: number) => {
     if (step >= 1 && step <= 2) {
