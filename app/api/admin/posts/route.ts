@@ -4,7 +4,8 @@ import { after } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { posts } from '@/db/schema';
-import { listAllPosts, setPostTags } from '@/lib/posts/server';
+import { listAllPosts, setPostTags, resolveUniquePostSlug } from '@/lib/posts/server';
+import { isUniqueViolation } from '@/lib/shared/slug';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
 import { normalizeCoverUrl } from '@/lib/media/server';
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   }
 
   const status = POST_STATUS_VALUES.includes(body.status) ? body.status : PostStatus.DRAFT;
-  const slug = typeof body.slug === 'string' && body.slug.trim() ? body.slug.trim() : null;
+  const rawSlug = typeof body.slug === 'string' && body.slug.trim() ? body.slug.trim() : null;
   const tags = Array.isArray(body.tags)
     ? body.tags.filter((t: unknown) => typeof t === 'string')
     : [];
@@ -40,39 +41,48 @@ export async function POST(req: Request) {
   );
 
   // 创建文章 + 写入标签在同一个事务内，保证原子性
-  const created = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(posts)
-      .values({
-        title: body.title.trim(),
-        slug,
-        summary: typeof body.summary === 'string' ? body.summary : null,
-        content: body.content,
-        coverUrl,
-        status,
-        featured: Boolean(body.featured),
-        scheduledAt:
-          body.scheduledAt && !Number.isNaN(Date.parse(body.scheduledAt))
-            ? new Date(body.scheduledAt)
-            : null,
-        publishedAt: status === PostStatus.PUBLISHED ? new Date() : null,
-      })
-      .returning();
-
-    // slug 留空 → 用 ID 兜底
-    if (!row.slug) {
-      const [updated] = await tx
-        .update(posts)
-        .set({ slug: row.id })
-        .where(eq(posts.id, row.id))
+  // 显式/自动生成的 slug 先去重（加 -1/-2 后缀），避免唯一索引冲突导致 500
+  let created;
+  try {
+    created = await db.transaction(async (tx) => {
+      const slug = rawSlug ? await resolveUniquePostSlug(rawSlug, { tx }) : null;
+      const [row] = await tx
+        .insert(posts)
+        .values({
+          title: body.title.trim(),
+          slug,
+          summary: typeof body.summary === 'string' ? body.summary : null,
+          content: body.content,
+          coverUrl,
+          status,
+          featured: Boolean(body.featured),
+          scheduledAt:
+            body.scheduledAt && !Number.isNaN(Date.parse(body.scheduledAt))
+              ? new Date(body.scheduledAt)
+              : null,
+          publishedAt: status === PostStatus.PUBLISHED ? new Date() : null,
+        })
         .returning();
-      if (tags.length > 0) await setPostTags(row.id, tags, tx);
-      return updated;
-    }
 
-    if (tags.length > 0) await setPostTags(row.id, tags, tx);
-    return row;
-  });
+      // slug 留空 → 用 ID 兜底
+      if (!row.slug) {
+        const [updated] = await tx
+          .update(posts)
+          .set({ slug: row.id })
+          .where(eq(posts.id, row.id))
+          .returning();
+        if (tags.length > 0) await setPostTags(row.id, tags, tx);
+        return updated;
+      }
+
+      if (tags.length > 0) await setPostTags(row.id, tags, tx);
+      return row;
+    });
+  } catch (error) {
+    // 并发插入撞唯一索引时兜底为 409，而非泄漏 500
+    if (isUniqueViolation(error)) return apiError('slug 已被占用，请换一个', 409);
+    throw error;
+  }
 
   revalidatePath('/');
 

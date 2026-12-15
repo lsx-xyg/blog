@@ -1,17 +1,15 @@
 /**
  * 文章标题 → 语义化 slug（#30）
  *
- * 规则与标签 generateSlug 保持一致：小写、空白转连字符、保留中文/字母/数字/下划线、
- * 去除其余非法字符。额外处理：压缩连续连字符、去首尾连字符，避免生成 `-abc-` 这类
- * 不美观的 slug。
- *
- * 纯函数、零依赖，前后端与 vitest 均可直接引入。
+ * 规则统一到 lib/shared/slug.ts 内核；此处保留 posts 域的语义入口与
+ * 文章专属的长度上限（避免过长 URL），供编辑器客户端直接调用。
  */
+import { slugifyCore } from '@/lib/shared/slug';
+
+/** 文章 slug 最大长度（URL 友好） */
+export const POST_SLUG_MAX_LENGTH = 80;
+
+/** 由文章标题生成语义化 slug（保留中文、长度封顶） */
 export function slugifyPostTitle(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^\w\u4e00-\u9fa5-]/g, '')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return slugifyCore(title, { maxLength: POST_SLUG_MAX_LENGTH });
 }

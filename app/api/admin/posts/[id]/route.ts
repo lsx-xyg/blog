@@ -4,7 +4,8 @@ import { after } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { posts } from '@/db/schema';
-import { setPostTags } from '@/lib/posts/server';
+import { setPostTags, resolveUniquePostSlug } from '@/lib/posts/server';
+import { isUniqueViolation } from '@/lib/shared/slug';
 import { requireAdmin, adminDenied } from '@/lib/auth/server';
 import { notifyPostsChanged } from '@/lib/seo/server';
 import { normalizeCoverUrl } from '@/lib/media/server';
@@ -44,10 +45,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   ) {
     patch.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null;
   }
-  // slug：显式传空串 → 用 ID 兜底；未传 → 保持原值
+  // slug：显式传空串 → 用 ID 兜底；传值 → 去重（排除自身）；未传 → 保持原值
   if (typeof body.slug === 'string') {
     const trimmed = body.slug.trim();
-    patch.slug = trimmed || existing[0].id;
+    patch.slug = trimmed ? await resolveUniquePostSlug(trimmed, { excludeId: id }) : id;
   }
   // 发布时补 publishedAt（已发布则保持）
   if (status === PostStatus.PUBLISHED && !existing[0].publishedAt) {
@@ -62,16 +63,22 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
   // 更新文章 + 写入标签在同一个事务内，保证原子性（tags 非数组时保持原逻辑，兼容批量改状态）
   let updated: (typeof existing)[0] | undefined;
-  if (hasTags) {
-    const tags = body.tags.filter((t: unknown) => typeof t === 'string');
-    updated = await db.transaction(async (tx) => {
-      const [row] = await tx.update(posts).set(patch).where(eq(posts.id, id)).returning();
-      await setPostTags(id, tags, tx);
-      return row;
-    });
-  } else {
-    const [row] = await db.update(posts).set(patch).where(eq(posts.id, id)).returning();
-    updated = row;
+  try {
+    if (hasTags) {
+      const tags = body.tags.filter((t: unknown) => typeof t === 'string');
+      updated = await db.transaction(async (tx) => {
+        const [row] = await tx.update(posts).set(patch).where(eq(posts.id, id)).returning();
+        await setPostTags(id, tags, tx);
+        return row;
+      });
+    } else {
+      const [row] = await db.update(posts).set(patch).where(eq(posts.id, id)).returning();
+      updated = row;
+    }
+  } catch (error) {
+    // 并发撞唯一索引 → 409（去重查重与插入间仍有极小竞态窗口）
+    if (isUniqueViolation(error)) return apiError('slug 已被占用，请换一个', 409);
+    throw error;
   }
 
   // 首页 + 文章页即时失效（旧 slug 页也可能已缓存）
