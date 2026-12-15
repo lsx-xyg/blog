@@ -36,6 +36,16 @@ describe('renderMdx', () => {
     expect(html).toContain('mdx-img');
   }, 30_000);
 
+  it('段落中的独占图片不被 <p> 包裹（避免 <p><div> 非法嵌套导致水合 #418，issue #71）', async () => {
+    const { content } = await renderMdx('正文一行\n\n![截图](/m/unwrap.png)\n\n结尾一行');
+    const html = renderToStaticMarkup(content);
+    // mdx-img 容器（div）不在任何 <p> 内
+    expect(html).not.toContain('<p><div class="relative overflow-hidden mdx-img');
+    expect(html).toContain('mdx-img');
+    expect(html).toContain('正文一行');
+    expect(html).toContain('结尾一行');
+  }, 30_000);
+
   it('无 alt 图片仍渲染且 alt 兜底为空串', async () => {
     const { content } = await renderMdx('![](/m/no-alt.png)');
     const html = renderToStaticMarkup(content);

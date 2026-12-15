@@ -5,10 +5,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import { ZoomableImage } from '@/components/media/zoomable-image';
 
 /**
- * ZoomableImage 交互测试（jsdom）
- * - 点击图片打开全屏 lightbox，Esc / 再次点击关闭
+ * ZoomableImage 交互测试（happy-dom）
+ * - 点击图片打开全屏 lightbox，Esc / 点击遮罩关闭
  * - 打开期间锁定 body 滚动，关闭后恢复
  * - 图片处于链接内（[![img]](url) 套法）时点击不拦截，保持链接跳转
+ * - 灯箱原图 referrerPolicy=no-referrer（绕过外链 CDN 防盗链）
+ * - overlay touch-action:none + 双击切换放大（图片级缩放，不让浏览器缩放整页）
  */
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -63,12 +65,23 @@ describe('ZoomableImage', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('点击 lightbox 遮罩也可关闭', () => {
+  /** 在元素上派发 pointer 按压序列（down + up 同一位置） */
+  function tap(target: Element, x: number, y: number) {
+    act(() => {
+      target.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }),
+      );
+      target.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: x, clientY: y }));
+    });
+  }
+
+  it('按在遮罩上且无位移的 pointerup 关闭 lightbox（capture 重定向 click 不可靠，issue #71）', () => {
     mount(<ZoomableImage src="/m/a.png" alt="截图" />);
     act(() => click(host.querySelector('[role="button"]')!));
 
-    const dialog = document.querySelector('[role="dialog"]')!;
-    act(() => click(dialog));
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    // down/up 的 target 都是遮罩本身 → 关闭
+    tap(dialog, 20, 20);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
@@ -91,6 +104,74 @@ describe('ZoomableImage', () => {
     act(() => {
       trigger!.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it('灯箱原图带 referrerPolicy=no-referrer，绕过外链 CDN 防盗链（issue #71）', () => {
+    mount(<ZoomableImage src="https://cdn.example.com/img.png" alt="外链图" />);
+    act(() => click(host.querySelector('[role="button"]')!));
+
+    const img = document.querySelector('[role="dialog"] img')!;
+    expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+  });
+
+  it('overlay 设 touch-action:none，阻止浏览器把手势当整页缩放（issue #71）', () => {
+    mount(<ZoomableImage src="/m/a.png" alt="截图" />);
+    act(() => click(host.querySelector('[role="button"]')!));
+
+    const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(overlay.style.touchAction).toBe('none');
+  });
+
+  it('双击图片切换放大（图片级 transform 缩放，非浏览器视口缩放）', () => {
+    mount(<ZoomableImage src="/m/a.png" alt="截图" />);
+    act(() => click(host.querySelector('[role="button"]')!));
+    const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
+    const img = overlay.querySelector('img') as HTMLImageElement;
+
+    // 双击落点在图片上（target=img）
+    tap(img, 100, 100);
+    tap(img, 101, 101);
+    expect(img.style.transform).toContain('scale(2.5)');
+
+    // 再双击 → 复位为 1
+    tap(img, 100, 100);
+    tap(img, 101, 101);
+    expect(img.style.transform).toContain('scale(1)');
+  });
+
+  it('双击遮罩不触发图片缩放，且连按遮罩只会关闭一次', () => {
+    mount(<ZoomableImage src="/m/a.png" alt="截图" />);
+    act(() => click(host.querySelector('[role="button"]')!));
+    const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
+
+    tap(overlay, 20, 20);
+    // 第二次按遮罩时灯箱已关（第一次按住即关闭），重新打开后再验证遮罩双击不缩放
+    act(() => click(host.querySelector('[role="button"]')!));
+    const overlay2 = document.querySelector('[role="dialog"]') as HTMLElement;
+    const img2 = overlay2.querySelector('img') as HTMLImageElement;
+    tap(overlay2, 20, 20);
+    tap(overlay2, 21, 21);
+    expect(img2.style.transform).not.toContain('scale(2.5)');
+  });
+
+  it('按住遮罩拖拽（位移超阈值）后松手不关闭 lightbox', () => {
+    mount(<ZoomableImage src="/m/a.png" alt="截图" />);
+    act(() => click(host.querySelector('[role="button"]')!));
+    const overlay = document.querySelector('[role="dialog"]') as HTMLElement;
+
+    // 按在遮罩上并拖出位移，up 时位移超阈值 → 不关闭
+    act(() => {
+      overlay.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }),
+      );
+      overlay.dispatchEvent(
+        new MouseEvent('pointermove', { bubbles: true, clientX: 80, clientY: 80 }),
+      );
+      overlay.dispatchEvent(
+        new MouseEvent('pointerup', { bubbles: true, clientX: 80, clientY: 80 }),
       );
     });
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
