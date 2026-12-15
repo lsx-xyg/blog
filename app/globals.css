@@ -505,6 +505,16 @@ body {
   height: auto;
 }
 
+/* 正文图片由自定义 MDX 组件接管（components/mdx/mdx-components.tsx）：
+   间距与圆角由 LazyImage 容器（.mdx-img 的 my-6/rounded-lg）负责。
+   内层 img 若保留上面的 margin，会被容器 overflow-hidden（BFC）困在容器内，
+   容器高度 = 图片 + 上下 margin → bg-muted 背景在图片上下露出灰条，故清零。
+   选择器特异性高于上方 .mdx-content img 与移动端媒体查询的同名规则。 */
+.mdx-content .mdx-img > img {
+  margin: 0;
+  border-radius: 0;
+}
+
 .mdx-content code:not(pre code) {
   font-family: var(--font-mono);
   font-size: 0.875em;

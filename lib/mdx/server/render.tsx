@@ -3,7 +3,7 @@
  * - 代码高亮：github-dark（深色代码块在三主题下对比度稳定）
  * - rehype-slug 为标题生成锚点 id
  * - TOC：remark-flexible-toc 自动提取目录，通过 vfileDataIntoScope 注入 scope
- * - 图片懒加载：使用自定义 LazyImage 组件
+ * - 图片懒加载 + 点击放大：img 交给 ZoomableImage（映射表见 components/mdx/mdx-components.tsx）
  * - Shiki 优化：使用 lazy 选项按需加载语言和主题
  */
 import { evaluate, type EvaluateOptions } from 'next-mdx-remote-client/rsc';
@@ -11,26 +11,7 @@ import remarkFlexibleToc, { type TocItem } from 'remark-flexible-toc';
 import rehypeShiki from '@shikijs/rehype';
 import rehypeSlug from 'rehype-slug';
 import remarkGfm from 'remark-gfm';
-import { LazyImage } from '@/components/media/lazy-image';
-
-// 自定义 MDX 组件
-const components = {
-  // 自定义 img 组件：正文图片宽高未知，用 natural 模式按图片自身比例整宽显示
-  // （旧写法不传尺寸会走 fill 模式，而外层容器没有高度 → 图片塌陷不可见）
-  img: ({ src, alt }: React.ImgHTMLAttributes<HTMLImageElement>) => {
-    // MDX 的 src 可能是 string 或 Blob，只处理 string 类型
-    if (!src || typeof src !== 'string') return null;
-    return (
-      <LazyImage
-        src={src}
-        alt={alt || ''}
-        mode="natural"
-        sizes="(max-width: 768px) 100vw, 768px"
-        className="my-6 rounded-lg"
-      />
-    );
-  },
-};
+import { mdxComponents } from '@/components/mdx/mdx-components';
 
 type Scope = {
   toc?: TocItem[];
@@ -66,7 +47,7 @@ export async function renderMdx(source: string) {
   const { content, scope, error } = await evaluate<Record<string, unknown>, Scope>({
     source,
     options,
-    components,
+    components: mdxComponents,
   });
 
   if (error) {
