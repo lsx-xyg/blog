@@ -12,16 +12,7 @@ import { Trash2, ShieldAlert } from 'lucide-react';
 import { AdminLoadingState } from '@/components/admin/status';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
-
-type MissRow = {
-  guideKey: string;
-  stepId: string;
-  selector: string;
-  selectorSource: string;
-  page: string;
-  count: number;
-  lastMissAt: string | null;
-};
+import type { MissRow } from '@/lib/guides/shared/miss-aggregate';
 
 const SOURCE_STYLE: Record<string, string> = {
   id: 'bg-green-500/10 text-green-600 dark:text-green-400',

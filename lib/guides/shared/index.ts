@@ -3,3 +3,4 @@ export * from './conditions';
 export * from './anchor-registry';
 export * from './trigger';
 export * from './tour';
+export * from './miss-aggregate';
