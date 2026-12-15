@@ -107,6 +107,12 @@ const nextConfig: NextConfig = {
         hostname: 'cdn.jsdelivr.net',
         pathname: '**',
       },
+      {
+        // 语雀图床（文章外链图片）：不登记则优化器返回 400，正文图片显示失败
+        protocol: 'https',
+        hostname: 'cdn.nlark.com',
+        pathname: '**',
+      },
       // 安全：不使用 hostname: '**' 通配。站内图片统一走 /m/{key} 路由，
       // 需要新增外部图床域名时在此显式登记，避免 next/image 优化器被滥用为任意 URL 代理。
     ],

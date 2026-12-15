@@ -4,6 +4,9 @@
  * - rehype-slug 为标题生成锚点 id
  * - TOC：remark-flexible-toc 自动提取目录，通过 vfileDataIntoScope 注入 scope
  * - 图片懒加载 + 点击放大：img 交给 ZoomableImage（映射表见 components/mdx/mdx-components.tsx）
+ * - remarkUnwrapImages：把段落里独占一行的图片从 <p> 中解包出来。
+ *   ZoomableImage 渲染的是 div，<p><div> 是非法嵌套，浏览器解析器会改写 DOM
+ *   → React 水合 #418 报错并整树回退，图片交互（点击放大）在部分环境不稳定
  * - Shiki 优化：使用 lazy 选项按需加载语言和主题
  */
 import { evaluate, type EvaluateOptions } from 'next-mdx-remote-client/rsc';
@@ -11,6 +14,7 @@ import remarkFlexibleToc, { type TocItem } from 'remark-flexible-toc';
 import rehypeShiki from '@shikijs/rehype';
 import rehypeSlug from 'rehype-slug';
 import remarkGfm from 'remark-gfm';
+import remarkUnwrapImages from 'remark-unwrap-images';
 import { mdxComponents } from '@/components/mdx/mdx-components';
 
 type Scope = {
@@ -38,7 +42,7 @@ export async function renderMdx(source: string) {
 
   const options: EvaluateOptions<Scope> = {
     mdxOptions: {
-      remarkPlugins: [remarkGfm, remarkFlexibleToc],
+      remarkPlugins: [remarkGfm, remarkFlexibleToc, remarkUnwrapImages],
       rehypePlugins: [[rehypeShiki, { theme: 'github-dark', lazy: true }], rehypeSlug],
     },
     vfileDataIntoScope: 'toc',
