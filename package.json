@@ -23,7 +23,8 @@
     "prepare": "husky || true",
     "commit": "czg",
     "commit:ai": "czg ai",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "posts:backfill-slugs": "tsx scripts/posts/backfill-slugs.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1136.0",
