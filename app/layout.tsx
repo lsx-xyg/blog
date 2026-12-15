@@ -15,6 +15,7 @@ import { ToastProvider } from '@/components/ui/toast';
 import { PageProgress } from '@/components/layout/page-progress';
 import GuidePicker from '@/components/guides/picker-layer';
 import { getSiteSettings, getFooterSettings, getSocialLinks } from '@/lib/settings/server';
+import { getVisibleNavItems } from '@/lib/nav/server';
 import { getSiteUrlAsync, buildHomeTitle, buildHomeDescription } from '@/lib/seo/shared';
 import { JsonLd } from '@/components/seo/json-ld';
 
@@ -71,12 +72,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [site, footer, adminPath, social, siteUrl] = await Promise.all([
+  const [site, footer, adminPath, social, siteUrl, navItems] = await Promise.all([
     getSiteSettings(),
     getFooterSettings(),
     getAdminPathAsync(),
     getSocialLinks(),
     getSiteUrlAsync(),
+    getVisibleNavItems(),
   ]);
 
   // 服务端读取主题 cookie，直接在 <html> 上渲染主题 class：
@@ -136,10 +138,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             adminPath={adminPath}
             siteName={site.name}
             siteDescription={site.description}
+            navItems={navItems}
           />
           <main className="flex-1">{children}</main>
           <Footer siteName={site.name} copyright={footer.copyright} icp={footer.icp} />
-          <MobileNav />
+          <MobileNav navItems={navItems} />
           {/* 引导锚点拾取层：URL 带 ?guide-pick=1 时激活，任意页面可拾取 */}
           <GuidePicker />
         </ToastProvider>

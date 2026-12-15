@@ -8,29 +8,19 @@ import { authClient } from '@/lib/auth/client';
 import { isAdminUser } from '@/lib/shared';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { SearchDialog } from '@/components/shared/search-dialog';
-
-const NAV_ITEMS = [
-  { href: '/', label: '首页' },
-  { href: '/videos', label: '视频' },
-  { href: '/gallery', label: '相册' },
-  { href: '/about', label: '关于' },
-  { href: '/links', label: '友链' },
-];
+import type { NavItemView } from '@/lib/nav/shared';
 
 /** 导航链接（参考站 czhlove.cn：底部 3px 下划线动画，当前页加粗+下划线满宽） */
-function NavLink({ href, label }: { href: string; label: string }) {
+function NavLink({ href, label, external }: { href: string; label: string; external?: boolean }) {
   const pathname = usePathname();
-  const isActive = pathname === href;
-
-  return (
-    <Link
-      href={href}
-      className={`group relative inline-flex items-center px-3 py-1 select-none transition-all duration-300 ease-in-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-        isActive
-          ? 'text-accent-foreground font-semibold text-[19px]'
-          : 'text-foreground font-medium text-[17px] hover:text-accent-foreground'
-      }`}
-    >
+  const isActive = !external && pathname === href;
+  const className = `group relative inline-flex items-center px-3 py-1 select-none transition-all duration-300 ease-in-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+    isActive
+      ? 'text-accent-foreground font-semibold text-[19px]'
+      : 'text-foreground font-medium text-[17px] hover:text-accent-foreground'
+  }`;
+  const inner = (
+    <>
       <span className="relative z-10">{label}</span>
       <span
         className={`absolute left-0 -bottom-[6px] h-[3px] rounded-full transition-all duration-300 ease-in-out bg-primary ${
@@ -38,6 +28,19 @@ function NavLink({ href, label }: { href: string; label: string }) {
         }`}
         aria-hidden="true"
       />
+    </>
+  );
+
+  if (external) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+        {inner}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={className}>
+      {inner}
     </Link>
   );
 }
@@ -50,10 +53,13 @@ export function SiteHeader({
   adminPath,
   siteName,
   siteDescription,
+  navItems,
 }: {
   adminPath: string;
   siteName: string;
   siteDescription: string;
+  /** 导航项来自 nav_items 表（app/layout.tsx 读取后传入） */
+  navItems: NavItemView[];
 }) {
   const { data: session } = authClient.useSession();
   const [hidden, setHidden] = useState(false);
@@ -105,10 +111,10 @@ export function SiteHeader({
           </div>
         </Link>
 
-        {/* 桌面端导航 */}
+        {/* 桌面端导航（数据来自 nav_items 表，可在后台配置） */}
         <nav className="hidden md:flex items-center space-x-8">
-          {NAV_ITEMS.map((item) => (
-            <NavLink key={item.href} href={item.href} label={item.label} />
+          {navItems.map((item) => (
+            <NavLink key={item.id} href={item.href} label={item.label} external={item.external} />
           ))}
         </nav>
 

@@ -31,6 +31,8 @@ import {
   DatabaseBackup,
   UserRound,
   Route,
+  Menu,
+  ScrollText,
   GripVertical,
   type LucideIcon,
 } from 'lucide-react';
@@ -131,6 +133,22 @@ function makeDefs(adminPath: string): Record<string, QuickLinkDef> {
       href: link('/guides'),
       icon: Route,
       iconClass: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
+    },
+    navigation: {
+      key: 'navigation',
+      title: '导航管理',
+      desc: '前台导航 / 移动端底栏',
+      href: link('/navigation'),
+      icon: Menu,
+      iconClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+    },
+    audit: {
+      key: 'audit',
+      title: '操作审计',
+      desc: '管理员写操作记录',
+      href: link('/audit'),
+      icon: ScrollText,
+      iconClass: 'bg-slate-500/10 text-slate-600 dark:text-slate-400',
     },
   };
 }
