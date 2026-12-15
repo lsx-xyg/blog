@@ -40,38 +40,31 @@
 
 ## 3. 方案
 
-### 3.1 导航 / 菜单配置化（P0，建议先做）
+### 3.1 导航 / 菜单配置化（P0，已按独立表实施，见 issue #79）
 
 **问题**：改导航要同时改两处组件 + 重新部署，移动端与桌面端还容易不一致。
 
-**设计**
+**实现（issue #79 已落地，采用独立表方案）**
 
-- 数据形态：**新增 settings 配置项 `navigation.items`**（JSON 数组串，注册进 `lib/settings/shared/registry.ts`），不建新表——导航条目 ≤10 条、低频编辑，复用现有 settings 的注册表/后台表单/校验链路即可。
-  - 条目结构定义在 `lib/navigation/shared/types.ts`（zod schema 同步导出）：
-    ```ts
-    interface NavItem {
-      id: string; // 稳定 id（排序 / 埋点用）
-      href: string; // 站内路径（/posts）或 https 外链
-      label: string; // 显示文案
-      icon?: NavIconKey; // 图标白名单 key
-      visible: boolean; // 是否显示
-      external?: boolean; // 外链：新窗口 + rel=noopener
-    }
-    ```
-  - **默认值 = 当前 5 项**（首页 / 视频 / 相册 / 关于 / 友链），未配置时回落默认：**零迁移、现有部署行为不变**。
-  - 图标白名单 `lib/navigation/shared/icons.ts` 静态映射（`home→Home, video→Video, image→Image, user→User, link→Link2`），导出 `NavIconKey` 联合类型；**不做动态 import**，避免打包不可控。
-- 读取链：
-  - `lib/navigation/shared`：类型 + zod schema + `DEFAULT_NAV_ITEMS` + `parseNavItems(raw)`（非法 JSON / 空数组 / 未知图标 → 回落默认，保证不白屏）
-  - `lib/navigation/server`：`getNavItems()` = `getConfig('navigation.items')` → `parseNavItems`
-  - `app/layout.tsx`（server component）读取后以 props 传给 `SiteHeader` / `MobileNav`，删除两处本地 `NAV_ITEMS`
-  - `app/sitemap.ts` 静态页部分复用 `getNavItems()`
-- 后台编辑：设置页新增「导航管理」分组——上移 / 下移排序、显隐开关、增删条目；保存走现有 settings PATCH API（registry 注册后 `applySettingsPatch` 自动支持）。
-- 注意：`getConfig` 当前无缓存层（每次读 DB），layout 每次请求本就会读 settings，不引入新的缓存一致性问题。
-- 验收：
-  - 后台改导航 → 前台刷新即时生效，无需部署
-  - 桌面端 / 移动端 / 外链（新窗口）表现一致
-  - 非法配置回落默认不白屏
-  - 单测：`parseNavItems`、`getNavItems`、导航渲染用例
+- 数据形态：**独立表 `nav_items`**（`id / href / label / icon / sort_order / visible / external`），
+  drizzle 迁移 `0016` 内置默认 5 项种子（首页 / 视频 / 相册 / 关于 / 友链），
+  现有部署升级后行为不变；表为空或读库失败时回落 `DEFAULT_NAV_ITEMS`。
+- `lib/nav/shared/nav.ts`：zod 契约（拦截 `javascript:` 等危险 href）、图标白名单 key、
+  `DEFAULT_NAV_ITEMS`、`toNavItemView` / `selectVisibleNavItems`
+- `lib/nav/server/store.ts`：CRUD + `reorderNavItems` + `getVisibleNavItems()`（失败回落默认）
+- API：`GET/POST /api/admin/nav-items`、`PUT/DELETE /api/admin/nav-items/[id]`、
+  `POST /api/admin/nav-items/reorder`（走 CRUD 脚手架 + audit）
+- 前台：`app/layout.tsx` 读取后 props 传入 `SiteHeader` / `MobileNav`，删除两处硬编码 `NAV_ITEMS`；
+  外链渲染 `<a target="_blank" rel="noopener noreferrer">`
+- 后台：「导航管理」页（`CrudManager` 可编辑试点 + 上下移排序），首页快捷入口已注册
+- 图标：`components/layout/nav-icon.tsx` 静态白名单映射（不做动态 import）
+
+**验收**
+
+- 后台改导航 → 前台刷新即时生效，无需部署
+- 桌面端 / 移动端 / 外链（新窗口）表现一致
+- 非法配置 / 表为空 / 读库失败回落默认不白屏
+- 单测：nav shared + nav store + defineRoute audit + CRUD 工厂
 
 ### 3.2 声明式 CRUD 脚手架（P1）
 
