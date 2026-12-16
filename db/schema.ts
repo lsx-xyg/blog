@@ -508,6 +508,38 @@ export const adminAuditLogs = pgTable(
   ],
 );
 
+/* ---------- custom_resources / custom_records 低代码自定义资源（issue #83） ----------
+ * 「在线建表」零 DDL 实现：资源定义（字段元数据 JSONB）+ 共享记录表（data JSONB）。
+ * 界面上定义字段即可用，不触碰生产库表结构，删除资源级联删记录。 */
+
+export const customResources = pgTable('custom_resources', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** 资源标识（URL 与 API 路径用），[a-z][a-z0-9-]* 唯一 */
+  key: text('key').notNull().unique(),
+  name: text('name').notNull(),
+  description: text('description'),
+  /** 字段定义数组 JSONB（lib/custom-crud/shared FieldDef[]） */
+  fields: jsonb('fields').notNull(),
+  enabled: boolean('enabled').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const customRecords = pgTable(
+  'custom_records',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    resourceId: uuid('resource_id')
+      .notNull()
+      .references(() => customResources.id, { onDelete: 'cascade' }),
+    /** 记录数据（按资源字段定义动态生成，键 = 字段 key） */
+    data: jsonb('data').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('custom_records_resource_idx').on(t.resourceId, t.createdAt)],
+);
+
 /* ---------- 类型导出（M2+ 使用） ---------- */
 export type Post = typeof posts.$inferSelect;
 export type NewPost = typeof posts.$inferInsert;
@@ -544,3 +576,7 @@ export type NavItemRow = typeof navItems.$inferSelect;
 export type NewNavItemRow = typeof navItems.$inferInsert;
 export type AdminAuditLog = typeof adminAuditLogs.$inferSelect;
 export type NewAdminAuditLog = typeof adminAuditLogs.$inferInsert;
+export type CustomResource = typeof customResources.$inferSelect;
+export type NewCustomResource = typeof customResources.$inferInsert;
+export type CustomRecord = typeof customRecords.$inferSelect;
+export type NewCustomRecord = typeof customRecords.$inferInsert;

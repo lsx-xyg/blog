@@ -18,6 +18,7 @@ export const DEFAULT_DASHBOARD_ORDER = [...DASHBOARD_CARD_KEYS];
 export const DASHBOARD_ORDER_KEY = 'admin_dashboard_card_order';
 
 export const QUICK_LINK_KEYS = [
+  'apps',
   'posts',
   'media',
   'tags',

@@ -33,6 +33,7 @@ import {
   Route,
   Menu,
   ScrollText,
+  Blocks,
   GripVertical,
   type LucideIcon,
 } from 'lucide-react';
@@ -54,6 +55,14 @@ export const DEFAULT_QUICK_ORDER = LIB_DEFAULT_QUICK_ORDER;
 function makeDefs(adminPath: string): Record<string, QuickLinkDef> {
   const link = (p: string) => `/${adminPath}${p}`;
   return {
+    apps: {
+      key: 'apps',
+      title: '自定义资源',
+      desc: '低代码建表 / 记录管理',
+      href: link('/apps'),
+      icon: Blocks,
+      iconClass: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
+    },
     posts: {
       key: 'posts',
       title: '文章管理',
