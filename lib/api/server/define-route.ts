@@ -43,6 +43,12 @@ export interface DefineRouteOptions<
   body?: B;
   /** 路径参数 schema（从 Next 传入的 params Promise 解析） */
   params?: P;
+  /**
+   * 审计动作名（如 nav.create）。配置后环绕 handler 记录一条 admin_audit_logs：
+   * 成功记 2xx（Responses 取其 status，普通返回值记 200），抛错记对应状态码。
+   * 写入失败只打日志，不影响响应。
+   */
+  audit?: string;
   /** 业务逻辑，只关心校验后的强类型入参 */
   handler: (ctx: {
     request: Request;
@@ -102,6 +108,7 @@ export function defineRoute<
     query: querySchema,
     body: bodySchema,
     params: paramsSchema,
+    audit: auditAction,
     handler,
   } = options;
 
@@ -117,6 +124,23 @@ export function defineRoute<
       session = s;
     }
     // public：不查询会话（避免读 cookie/DB 的无谓开销）；session 保持 null
+
+    /** 审计记录（audit 未配置时直接跳过；动态 import 避免无 DATABASE_URL 的测试/构建期加载 db） */
+    const writeAudit = async (status: number) => {
+      if (!auditAction) return;
+      try {
+        const { recordAdminAudit } = await import('@/lib/audit/server');
+        await recordAdminAudit({
+          actorId: session?.user?.id ?? null,
+          action: auditAction,
+          method: request.method,
+          path: new URL(request.url).pathname,
+          status,
+        });
+      } catch (error) {
+        console.error('[defineRoute] 审计写入失败：', error);
+      }
+    };
 
     // 2) 解析 + 校验入参
     let query: Infer<Q> = undefined as Infer<Q>;
@@ -170,10 +194,12 @@ export function defineRoute<
     // 3) 执行业务
     try {
       const result = await handler({ request, session, query, body, params });
+      await writeAudit(result instanceof Response ? result.status : 200);
       // handler 主动返回 Response（重定向/自定义状态）时原样透传
       if (result instanceof Response) return result;
       return NextResponse.json(result);
     } catch (error) {
+      await writeAudit(error instanceof AppError ? error.status : 500);
       // AppError 按业务码/状态透传；未知异常一律转 500 通用文案，原始异常不泄漏
       if (!(error instanceof AppError)) {
         console.error('[defineRoute] 处理失败：', error);

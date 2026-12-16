@@ -113,6 +113,13 @@
       "when": 1797168067831,
       "tag": "0015_secret_reveal_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797376471534,
+      "tag": "0016_careful_silvermane",
+      "breakpoints": true
     }
   ]
 }

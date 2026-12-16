@@ -28,6 +28,8 @@ export const QUICK_LINK_KEYS = [
   'backup',
   'account',
   'guides',
+  'navigation',
+  'audit',
 ] as const;
 
 /** 快捷入口默认顺序 */

@@ -16,11 +16,13 @@ export interface AdminPageOption {
 export const ADMIN_PAGES: AdminPageOption[] = [
   { path: '/', label: '首页（仪表盘）' },
   { path: '/account', label: '账号设置' },
+  { path: '/audit', label: '操作审计' },
   { path: '/backup', label: '备份管理' },
   { path: '/cron', label: '定时任务' },
   { path: '/friend-links', label: '友链管理' },
   { path: '/guides', label: '引导管理' },
   { path: '/media', label: '媒体库' },
+  { path: '/navigation', label: '导航管理' },
   { path: '/posts', label: '文章管理' },
   { path: '/posts/new', label: '新建文章' },
   { path: '/settings', label: '站点设置' },

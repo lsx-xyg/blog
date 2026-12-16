@@ -465,6 +465,49 @@ export const guideStepEvents = pgTable(
   ],
 );
 
+/* ---------- nav_items 导航/菜单表（前台导航配置化，issue #79） ---------- */
+
+export const navItems = pgTable(
+  'nav_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** 站内路径（/posts）或 https 外链 */
+    href: text('href').notNull(),
+    label: text('label').notNull(),
+    /** 图标 key（lib/nav/shared 白名单），可为空 */
+    icon: text('icon'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    visible: boolean('visible').notNull().default(true),
+    /** 外链：新窗口打开 + rel=noopener */
+    external: boolean('external').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('nav_items_sort_idx').on(t.sortOrder)],
+);
+
+/* ---------- admin_audit_logs 管理操作审计表（defineRoute audit 选项写入） ---------- */
+
+export const adminAuditLogs = pgTable(
+  'admin_audit_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** 操作人 ID（未登录/解析失败为 null） */
+    actorId: text('actor_id'),
+    /** 动作名（如 nav.create / nav.update / nav.delete） */
+    action: text('action').notNull(),
+    method: text('method').notNull(),
+    path: text('path').notNull(),
+    /** 响应状态码（成功 2xx / 失败 4xx·5xx） */
+    status: integer('status').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('admin_audit_logs_action_idx').on(t.action),
+    index('admin_audit_logs_created_idx').on(t.createdAt),
+  ],
+);
+
 /* ---------- 类型导出（M2+ 使用） ---------- */
 export type Post = typeof posts.$inferSelect;
 export type NewPost = typeof posts.$inferInsert;
@@ -497,3 +540,7 @@ export type UserEvent = typeof userEvents.$inferSelect;
 export type NewUserEvent = typeof userEvents.$inferInsert;
 export type GuideStepEvent = typeof guideStepEvents.$inferSelect;
 export type NewGuideStepEvent = typeof guideStepEvents.$inferInsert;
+export type NavItemRow = typeof navItems.$inferSelect;
+export type NewNavItemRow = typeof navItems.$inferInsert;
+export type AdminAuditLog = typeof adminAuditLogs.$inferSelect;
+export type NewAdminAuditLog = typeof adminAuditLogs.$inferInsert;

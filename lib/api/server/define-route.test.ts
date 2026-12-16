@@ -12,6 +12,10 @@ vi.mock('@/lib/auth/server', () => ({
   auth: { api: { getSession: vi.fn(async () => mockState.sessionResult) } },
 }));
 
+// mock 审计写入（defineRoute audit 选项），断言动作名与状态码
+const auditMock = vi.hoisted(() => ({ recordAdminAudit: vi.fn(async () => undefined) }));
+vi.mock('@/lib/audit/server', () => auditMock);
+
 import { defineRoute, routeError } from './define-route';
 
 function makeRequest(url = 'http://localhost/api/test', init?: RequestInit): Request {
@@ -217,5 +221,83 @@ describe('defineRoute · 响应与错误', () => {
     const res = await route(makeRequest('http://localhost/api/test?page=abc'), EMPTY_CTX);
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('VALIDATION_FAILED');
+  });
+});
+
+describe('defineRoute · 审计', () => {
+  beforeEach(() => {
+    mockState.adminSession = { user: { id: 'u1', isAdmin: true } };
+    auditMock.recordAdminAudit.mockClear();
+  });
+
+  it('配置 audit 后成功请求写一条审计（含操作者 / 方法 / 路径 / 状态）', async () => {
+    const route = defineRoute({
+      auth: 'admin',
+      audit: 'nav.create',
+      handler: async () => ({ ok: true }),
+    });
+    const res = await route(
+      new Request('http://localhost/api/admin/nav-items?dry=1', { method: 'POST' }),
+      EMPTY_CTX,
+    );
+    expect(res.status).toBe(200);
+    expect(auditMock.recordAdminAudit).toHaveBeenCalledWith({
+      actorId: 'u1',
+      action: 'nav.create',
+      method: 'POST',
+      path: '/api/admin/nav-items',
+      status: 200,
+    });
+  });
+
+  it('handler 抛 AppError 时记录对应状态码', async () => {
+    const { AppError } = await import('./app-error');
+    const route = defineRoute({
+      auth: 'admin',
+      audit: 'nav.update',
+      handler: async () => {
+        throw AppError.notFound('导航不存在');
+      },
+    });
+    const res = await route(
+      new Request('http://localhost/api/admin/nav-items/1', { method: 'PUT' }),
+      EMPTY_CTX,
+    );
+    expect(res.status).toBe(404);
+    expect(auditMock.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 'u1',
+        action: 'nav.update',
+        method: 'PUT',
+        path: '/api/admin/nav-items/1',
+        status: 404,
+      }),
+    );
+  });
+
+  it('handler 抛未知异常时记录 500', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const route = defineRoute({
+      auth: 'admin',
+      audit: 'nav.remove',
+      handler: async () => {
+        throw new Error('boom');
+      },
+    });
+    const res = await route(
+      new Request('http://localhost/api/admin/nav-items/1', { method: 'DELETE' }),
+      EMPTY_CTX,
+    );
+    expect(res.status).toBe(500);
+    expect(auditMock.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 500, action: 'nav.remove' }),
+    );
+    spy.mockRestore();
+  });
+
+  it('未配置 audit 时不写审计', async () => {
+    const route = defineRoute({ handler: async () => ({ ok: true }) });
+    await route(makeRequest(), EMPTY_CTX);
+    expect(auditMock.recordAdminAudit).not.toHaveBeenCalled();
   });
 });
