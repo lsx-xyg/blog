@@ -120,6 +120,13 @@
       "when": 1797376471534,
       "tag": "0016_careful_silvermane",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797430227261,
+      "tag": "0017_slim_thing",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,7 @@ export interface AdminPageOption {
 export const ADMIN_PAGES: AdminPageOption[] = [
   { path: '/', label: '首页（仪表盘）' },
   { path: '/account', label: '账号设置' },
+  { path: '/apps', label: '自定义资源' },
   { path: '/audit', label: '操作审计' },
   { path: '/backup', label: '备份管理' },
   { path: '/cron', label: '定时任务' },
