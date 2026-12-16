@@ -127,6 +127,13 @@
       "when": 1797430227261,
       "tag": "0017_slim_thing",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797432199091,
+      "tag": "0018_steady_stick",
+      "breakpoints": true
     }
   ]
 }

@@ -540,6 +540,20 @@ export const customRecords = pgTable(
   (t) => [index('custom_records_resource_idx').on(t.resourceId, t.createdAt)],
 );
 
+export const customPages = pgTable('custom_pages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** 页面标识（预览路由 /{adminSlug}/pages/{key} 用），[a-z][a-z0-9-]* 唯一 */
+  key: text('key').notNull().unique(),
+  name: text('name').notNull(),
+  description: text('description'),
+  /** PageConfig JSONB（lib/page-designer/shared 契约：栅格组件树） */
+  config: jsonb('config').notNull(),
+  /** 启停：停用后预览路由 404 伪装 */
+  enabled: boolean('enabled').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /* ---------- 类型导出（M2+ 使用） ---------- */
 export type Post = typeof posts.$inferSelect;
 export type NewPost = typeof posts.$inferInsert;
@@ -580,3 +594,5 @@ export type CustomResource = typeof customResources.$inferSelect;
 export type NewCustomResource = typeof customResources.$inferInsert;
 export type CustomRecord = typeof customRecords.$inferSelect;
 export type NewCustomRecord = typeof customRecords.$inferInsert;
+export type CustomPage = typeof customPages.$inferSelect;
+export type NewCustomPage = typeof customPages.$inferInsert;
