@@ -14,6 +14,7 @@ import {
   DragOverlay,
   PointerSensor,
   closestCenter,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -186,7 +187,7 @@ function PaletteItem({ type }: { type: ComponentType }) {
       type="button"
       {...attributes}
       {...listeners}
-      className={`flex w-full cursor-grab items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs hover:border-primary/40 active:cursor-grabbing ${
+      className={`flex w-full cursor-grab touch-none items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs hover:border-primary/40 active:cursor-grabbing ${
         isDragging ? 'opacity-40' : ''
       }`}
     >
@@ -246,7 +247,7 @@ function CanvasNode({
         onClick={() => onSelect(node.id)}
         {...attributes}
         {...listeners}
-        className={`cursor-grab rounded-xl border bg-card p-3 active:cursor-grabbing ${
+        className={`cursor-grab touch-none rounded-xl border bg-card p-3 active:cursor-grabbing ${
           selected
             ? 'border-primary ring-2 ring-primary/30'
             : 'border-border hover:border-primary/40'
@@ -620,7 +621,7 @@ function RootDropZone({ children, empty }: { children: ReactNode; empty: ReactNo
         isOver ? 'border-primary bg-primary/5' : 'border-border'
       }`}
     >
-      {children ?? empty}
+      {children || empty}
     </div>
   );
 }
@@ -648,7 +649,11 @@ export function PageDesignerEditor({
   const [dragType, setDragType] = useState<ComponentType | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  // 触摸屏用长按激活（distance 约束会被浏览器滚动打断导致移动端拖不动）
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+  );
   const selectedNode = useMemo(() => {
     if (!selectedId) return null;
     const hit = findList(config.nodes, selectedId);
