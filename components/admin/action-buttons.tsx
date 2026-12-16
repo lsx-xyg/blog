@@ -33,7 +33,8 @@ export function CreateButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      title={title ?? label}
+      aria-label={label}
       className={`${base} bg-primary text-primary-foreground hover:bg-primary/90`}
     >
       <Icon className="h-4 w-4" />
@@ -62,6 +63,7 @@ export function RefreshButton({
       onClick={onClick}
       disabled={disabled || loading}
       title={title}
+      aria-label={label}
       className={`${base} border border-input bg-background hover:bg-accent`}
     >
       <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />

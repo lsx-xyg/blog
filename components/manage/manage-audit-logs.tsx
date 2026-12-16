@@ -28,6 +28,31 @@ export function ManageAuditLogs() {
       resource={resource}
       emptyTitle="还没有审计记录"
       searchText={(row) => `${row.action} ${row.method} ${row.path} ${row.actorId ?? ''}`}
+      mobileCard={(row) => (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <code className="truncate text-xs font-semibold">{row.action}</code>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
+                row.status < 400
+                  ? 'bg-green-500/10 text-green-600'
+                  : 'bg-destructive/10 text-destructive'
+              }`}
+            >
+              {row.status}
+            </span>
+          </div>
+          <p className="break-all font-mono text-xs text-muted-foreground">
+            {row.method} {row.path}
+          </p>
+          <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="whitespace-nowrap">
+              {new Date(row.createdAt).toLocaleString('zh-CN', { hour12: false })}
+            </span>
+            <span className="min-w-0 truncate opacity-70">{row.actorId ?? '—'}</span>
+          </p>
+        </div>
+      )}
       columns={[
         {
           header: '时间',
