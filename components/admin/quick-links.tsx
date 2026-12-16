@@ -33,6 +33,7 @@ import {
   Route,
   Menu,
   ScrollText,
+  LayoutTemplate,
   Blocks,
   GripVertical,
   type LucideIcon,
@@ -55,6 +56,14 @@ export const DEFAULT_QUICK_ORDER = LIB_DEFAULT_QUICK_ORDER;
 function makeDefs(adminPath: string): Record<string, QuickLinkDef> {
   const link = (p: string) => `/${adminPath}${p}`;
   return {
+    designer: {
+      key: 'designer',
+      title: '页面设计',
+      desc: '可视化拖拽搭建页面',
+      href: link('/designer'),
+      icon: LayoutTemplate,
+      iconClass: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
+    },
     apps: {
       key: 'apps',
       title: '自定义资源',
