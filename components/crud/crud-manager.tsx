@@ -8,6 +8,7 @@
  * 逃生口：column.cell / field 配置不够用时直接用 render 函数拼 JSX，不被抽象锁死。
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { AdminListPage } from '@/components/admin/list-page';
 import { AdminModal } from '@/components/admin/modal';
 import { CreateButton, RefreshButton } from '@/components/admin/action-buttons';
@@ -38,6 +39,8 @@ export interface CrudManagerProps<T extends { id: string }> {
   fields?: CrudField[];
   /** 行内自定义操作（如排序上移/下移），渲染在编辑/删除按钮之前 */
   rowActions?: (item: T) => ReactNode;
+  /** 移动端（< md）卡片主体，不传则按 columns 逐行展示「列名 + 值」 */
+  mobileCard?: (item: T) => ReactNode;
   searchText?: (item: T) => string;
   emptyTitle?: string;
   newLabel?: string;
@@ -76,6 +79,7 @@ export function CrudManager<T extends { id: string }>({
   columns,
   fields,
   rowActions,
+  mobileCard,
   searchText,
   emptyTitle = '暂无数据',
   newLabel = '新建',
@@ -141,6 +145,51 @@ export function CrudManager<T extends { id: string }>({
     }
   };
 
+  // 行内操作按钮：桌面文字按钮 / 移动端图标按钮（触控热区 ≥36px）
+  const renderOps = (item: T, mobile: boolean) => (
+    <>
+      {rowActions?.(item)}
+      {editable &&
+        (mobile ? (
+          <>
+            <button
+              type="button"
+              onClick={() => openEdit(item)}
+              aria-label="编辑"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-primary hover:bg-primary/10"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleting(item)}
+              aria-label="删除"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => openEdit(item)}
+              className="rounded-md px-2 py-1 text-xs text-primary hover:bg-primary/10"
+            >
+              编辑
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleting(item)}
+              className="rounded-md px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
+            >
+              删除
+            </button>
+          </>
+        ))}
+    </>
+  );
+
   return (
     <>
       <AdminListPage
@@ -159,7 +208,8 @@ export function CrudManager<T extends { id: string }>({
         loading={resource.loading}
         empty={filtered.length === 0 ? { title: search ? '没有找到匹配项' : emptyTitle } : null}
       >
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        {/* 桌面端：表格（md 及以上） */}
+        <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
           <table className="w-full">
             <thead>
               <tr className="border-b border-border bg-muted/50">
@@ -187,33 +237,38 @@ export function CrudManager<T extends { id: string }>({
                   ))}
                   {hasOps && (
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        {rowActions?.(item)}
-                        {editable && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(item)}
-                              className="rounded-md px-2 py-1 text-xs text-primary hover:bg-primary/10"
-                            >
-                              编辑
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleting(item)}
-                              className="rounded-md px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
-                            >
-                              删除
-                            </button>
-                          </>
-                        )}
-                      </div>
+                      <div className="inline-flex items-center gap-2">{renderOps(item, false)}</div>
                     </td>
                   )}
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* 移动端：卡片列表（< md）。卡片主体可由 mobileCard 定制，操作区统一渲染 */}
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:hidden">
+          {filtered.map((item) => (
+            <div key={item.id} className="p-4">
+              {mobileCard ? (
+                mobileCard(item)
+              ) : (
+                <dl className="space-y-1.5">
+                  {columns.map((col) => (
+                    <div key={col.header} className="flex items-start justify-between gap-3">
+                      <dt className="shrink-0 text-xs text-muted-foreground">{col.header}</dt>
+                      <dd className="min-w-0 break-words text-right text-sm">{col.cell(item)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {hasOps && (
+                <div className="mt-3 flex items-center justify-end gap-1 border-t border-border/50 pt-2">
+                  {renderOps(item, true)}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </AdminListPage>
 

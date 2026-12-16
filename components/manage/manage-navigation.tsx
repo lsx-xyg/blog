@@ -104,6 +104,25 @@ export function ManageNavigation() {
       newLabel="新建导航"
       emptyTitle="还没有导航项"
       searchText={(item) => `${item.label} ${item.href}`}
+      mobileCard={(item) => (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-medium">{item.label}</span>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
+                item.visible ? 'bg-green-500/10 text-green-600' : 'bg-muted text-muted-foreground'
+              }`}
+            >
+              {item.visible ? '显示' : '隐藏'}
+            </span>
+          </div>
+          <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+            {item.href}
+            {item.external ? ' ↗' : ''}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">图标：{item.icon ?? '—'}</p>
+        </div>
+      )}
       rowActions={(item) => {
         const index = resource.items.findIndex((i) => i.id === item.id);
         return (
@@ -114,9 +133,9 @@ export function ManageNavigation() {
               disabled={index <= 0 || reordering}
               title="上移"
               aria-label={`上移 ${item.label}`}
-              className="rounded-md p-1 text-muted-foreground hover:bg-accent disabled:opacity-30"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent disabled:opacity-30 md:h-7 md:w-7"
             >
-              <ArrowUp className="h-3.5 w-3.5" />
+              <ArrowUp className="h-4 w-4 md:h-3.5 md:w-3.5" />
             </button>
             <button
               type="button"
@@ -124,9 +143,9 @@ export function ManageNavigation() {
               disabled={index < 0 || index >= resource.items.length - 1 || reordering}
               title="下移"
               aria-label={`下移 ${item.label}`}
-              className="rounded-md p-1 text-muted-foreground hover:bg-accent disabled:opacity-30"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent disabled:opacity-30 md:h-7 md:w-7"
             >
-              <ArrowDown className="h-3.5 w-3.5" />
+              <ArrowDown className="h-4 w-4 md:h-3.5 md:w-3.5" />
             </button>
           </>
         );
