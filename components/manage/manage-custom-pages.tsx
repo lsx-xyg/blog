@@ -296,7 +296,11 @@ export function ManageCustomPages({ adminPath }: { adminPath: string }) {
       <NewPageDialog
         open={creating}
         onClose={() => setCreating(false)}
-        onCreated={(key) => router.push(`/${adminPath}/designer/${key}`)}
+        onCreated={(key) => {
+          setCreating(false);
+          router.push(`/${adminPath}/designer/${key}`);
+          router.refresh();
+        }}
       />
 
       <ConfirmDialog
