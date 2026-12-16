@@ -20,6 +20,7 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragMoveEvent,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -83,6 +84,28 @@ function insertIntoContainer(nodes: PageNode[], containerId: string, node: PageN
     if (n.type !== 'container') return n;
     if (n.id === containerId) return { ...n, children: [...n.children, node] };
     return { ...n, children: insertIntoContainer(n.children, containerId, node) };
+  });
+}
+
+function insertBefore(
+  nodes: PageNode[],
+  targetId: string,
+  node: PageNode,
+  parentId: string | null,
+): PageNode[] {
+  if (parentId === null) {
+    const index = nodes.findIndex((n) => n.id === targetId);
+    if (index < 0) return nodes;
+    return [...nodes.slice(0, index), node, ...nodes.slice(index)];
+  }
+  return nodes.map((n) => {
+    if (n.type !== 'container' || n.id !== parentId) return n;
+    const index = n.children.findIndex((c) => c.id === targetId);
+    if (index < 0) return n;
+    return {
+      ...n,
+      children: [...n.children.slice(0, index), node, ...n.children.slice(index)],
+    };
   });
 }
 
@@ -206,6 +229,7 @@ function CanvasNode({
   onSelect,
   onDelete,
   onMove,
+  dropHint,
 }: {
   node: PageNode;
   resources: ResourceMeta[];
@@ -213,6 +237,7 @@ function CanvasNode({
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
+  dropHint?: { id: string; before: boolean } | null;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: node.id,
@@ -241,10 +266,20 @@ function CanvasNode({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={isDragging ? 'opacity-40' : ''}
+      className={`relative ${isDragging ? 'opacity-40' : ''}`}
     >
+      {dropHint?.id === node.id && (
+        <div
+          className={`pointer-events-none absolute inset-x-0 z-10 h-1 rounded-full bg-primary ${
+            dropHint.before ? '-top-1' : '-bottom-1'
+          }`}
+        />
+      )}
       <div
-        onClick={() => onSelect(node.id)}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect(node.id);
+        }}
         {...attributes}
         {...listeners}
         className={`cursor-grab touch-none rounded-xl border bg-card p-3 active:cursor-grabbing ${
@@ -321,7 +356,9 @@ function ContainerChildren({
   onSelect,
   onDelete,
   onMove,
+  dropHint,
 }: {
+  dropHint?: { id: string; before: boolean } | null;
   node: PageNode & { type: 'container' };
   resources: ResourceMeta[];
   selectedId: string | null;
@@ -354,6 +391,7 @@ function ContainerChildren({
                 onSelect={onSelect}
                 onDelete={onDelete}
                 onMove={onMove}
+                dropHint={dropHint}
               />
             ))}
           </div>
@@ -647,7 +685,26 @@ export function PageDesignerEditor({
   const [config, setConfig] = useState<PageConfig>(initialConfig);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragType, setDragType] = useState<ComponentType | null>(null);
+  const [dropHint, setDropHint] = useState<{ id: string; before: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+
+  /** 拖拽移动时计算插入点：被拖节点中心落在目标上半 → 插入其前，否则插入其后 */
+  const handleDragMove = (event: DragMoveEvent) => {
+    const { active, over } = event;
+    if (!over || String(active.id) === String(over.id)) {
+      setDropHint(null);
+      return;
+    }
+    const overId = String(over.id);
+    if (overId.startsWith('zone:')) {
+      setDropHint(null);
+      return;
+    }
+    const translated = active.rect.current.translated;
+    const centerY = translated ? translated.top + translated.height / 2 : 0;
+    const before = centerY < over.rect.top + over.rect.height / 2;
+    setDropHint({ id: overId, before });
+  };
 
   // 触摸屏用长按激活（distance 约束会被浏览器滚动打断导致移动端拖不动）
   const sensors = useSensors(
@@ -732,7 +789,10 @@ export function PageDesignerEditor({
         }
         const hit = findList(nodes, overId);
         if (!hit) return [...nodes, node];
-        return insertAfter(nodes, overId, node, hit.parentId);
+        const before = dropHint?.id === overId ? dropHint.before : false;
+        return before
+          ? insertBefore(nodes, overId, node, hit.parentId)
+          : insertAfter(nodes, overId, node, hit.parentId);
       });
       setSelectedId(node.id);
       return;
@@ -769,10 +829,14 @@ export function PageDesignerEditor({
       const overHit = findList(nodes, overId);
       if (!activeHit || !overHit) return nodes;
       if (activeHit.parentId === overHit.parentId) {
-        if (activeHit.parentId === null) return arrayMove(nodes, activeHit.index, overHit.index);
+        const before = dropHint?.id === overId ? dropHint.before : true;
+        // 先摘除 active 再计算落点：over 在 active 之后时其索引前移 1
+        const overNew = overHit.index - (activeHit.index < overHit.index ? 1 : 0);
+        const to = before ? overNew : overNew + 1;
+        if (activeHit.parentId === null) return arrayMove(nodes, activeHit.index, to);
         return nodes.map((n) =>
           n.type === 'container' && n.id === activeHit.parentId
-            ? { ...n, children: arrayMove(n.children, activeHit.index, overHit.index) }
+            ? { ...n, children: arrayMove(n.children, activeHit.index, to) }
             : n,
         );
       }
@@ -818,8 +882,15 @@ export function PageDesignerEditor({
         const id = String(e.active.id);
         if (id.startsWith('palette:')) setDragType(id.slice('palette:'.length) as ComponentType);
       }}
-      onDragCancel={() => setDragType(null)}
-      onDragEnd={handleDragEnd}
+      onDragMove={handleDragMove}
+      onDragCancel={() => {
+        setDropHint(null);
+        setDragType(null);
+      }}
+      onDragEnd={(e) => {
+        setDropHint(null);
+        handleDragEnd(e);
+      }}
     >
       <div className="grid gap-4 lg:grid-cols-[180px_1fr_300px]">
         {/* 左：组件面板 */}
@@ -896,6 +967,7 @@ export function PageDesignerEditor({
                         onSelect={setSelectedId}
                         onDelete={deleteNode}
                         onMove={moveNode}
+                        dropHint={dropHint}
                       />
                     </div>
                   ))}
