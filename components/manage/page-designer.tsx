@@ -35,6 +35,9 @@ import {
   ArrowUp,
   BarChart3,
   ClipboardPen,
+  Code2,
+  Copy,
+  Download,
   Filter,
   Heading1,
   LayoutGrid,
@@ -49,10 +52,9 @@ import {
   COMPONENT_TYPE_LABELS,
   COMPONENT_TYPES,
   pageUpdateSchema,
-  type ComponentType,
-  type PageConfig,
-  type PageNode,
 } from '@/lib/page-designer/shared';
+import { generatePageCode } from '@/lib/page-designer/shared/codegen';
+import type { ComponentType, PageConfig, PageNode } from '@/lib/page-designer/shared';
 import type { ResourceMeta } from '@/components/page-renderer/page-renderer';
 
 /* ---------- 树操作（不可变） ---------- */
@@ -664,6 +666,91 @@ function RootDropZone({ children, empty }: { children: ReactNode; empty: ReactNo
   );
 }
 
+/** 代码导出弹窗：预览 / 复制 / 下载 .tsx */
+function CodeDialog({
+  code,
+  fileName,
+  onClose,
+}: {
+  code: string;
+  fileName: string;
+  onClose: () => void;
+}) {
+  const { showToast } = useToast();
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      showToast('已复制到剪贴板', 'success');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast('复制失败，请手动选择代码复制', 'error');
+    }
+  };
+
+  const download = () => {
+    const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-xl border border-border bg-card"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">生成的 TSX 代码（自包含组件）</p>
+            <p className="truncate text-xs text-muted-foreground">
+              复制到 Next.js App Router 项目任意位置即可使用；记录 API 路径见文件头注释
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className="inline-flex items-center gap-1 rounded-md border border-input px-2.5 py-1.5 text-xs hover:bg-accent"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {copied ? '已复制' : '复制'}
+            </button>
+            <button
+              type="button"
+              onClick={download}
+              className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs text-primary-foreground hover:bg-primary/90"
+            >
+              <Download className="h-3.5 w-3.5" />
+              下载
+            </button>
+            <button
+              type="button"
+              aria-label="关闭代码预览"
+              onClick={onClose}
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <pre className="flex-1 overflow-auto bg-muted/30 p-4 font-mono text-xs leading-relaxed">
+          {code}
+        </pre>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- 编辑器主体 ---------- */
 
 export function PageDesignerEditor({
@@ -687,6 +774,7 @@ export function PageDesignerEditor({
   const [dragType, setDragType] = useState<ComponentType | null>(null);
   const [dropHint, setDropHint] = useState<{ id: string; before: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
 
   /** 拖拽移动时计算插入点：被拖节点中心落在目标上半 → 插入其前，否则插入其后 */
   const handleDragMove = (event: DragMoveEvent) => {
@@ -912,6 +1000,14 @@ export function PageDesignerEditor({
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCodeOpen(true)}
+                className="inline-flex items-center gap-1 rounded-md border border-input px-3 py-1.5 text-xs hover:bg-accent"
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                查看代码
+              </button>
               <Link
                 href={`/${adminPath}/designer/${pageKey}/preview`}
                 className="rounded-md border border-input px-3 py-1.5 text-xs hover:bg-accent"
@@ -992,6 +1088,14 @@ export function PageDesignerEditor({
           )}
         </aside>
       </div>
+
+      {codeOpen && (
+        <CodeDialog
+          code={generatePageCode({ key: pageKey, name: initialName, config }, resources)}
+          fileName={`${pageKey}.tsx`}
+          onClose={() => setCodeOpen(false)}
+        />
+      )}
 
       <DragOverlay>
         {dragType ? (
